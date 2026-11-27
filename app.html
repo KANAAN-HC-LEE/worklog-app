@@ -390,7 +390,7 @@ pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
   <label class="mdl">또는 새 폴더 경로 입력 (예: 1. 메모/업무)</label>
   <input id="mdNew" style="width:100%" autocomplete="off" placeholder="비워두면 위에서 고른 폴더를 씁니다">
   <div class="note">하위 폴더의 메모도 함께 보입니다. 설정은 볼트의 0-0-7 반복/앱 설정.md에 저장돼서 모든 기기에 똑같이 적용됩니다. 기존 메모 파일은 옮기지 않습니다.</div>
-  <div class="row"><div class="spacer" style="flex:1"></div><button id="mdCancel">취소</button><button class="primary" id="mdSave">저장</button></div>
+  <div class="row"><div class="spacer" style="flex:1"></div><button id="mdirCancel">취소</button><button class="primary" id="mdirSave">저장</button></div>
 </dialog>
 <div id="mealView" hidden></div>
 <div id="pdfView" hidden>
@@ -2833,8 +2833,8 @@ document.getElementById("memoDirBtn").onclick = async () => {
   document.getElementById("mdNew").value = "";
   document.getElementById("memoDirDlg").showModal();
 };
-document.getElementById("mdCancel").onclick = () => document.getElementById("memoDirDlg").close();
-document.getElementById("mdSave").onclick = async () => {
+document.getElementById("mdirCancel").onclick = () => document.getElementById("memoDirDlg").close();
+document.getElementById("mdirSave").onclick = async () => {
   const typed = document.getElementById("mdNew").value.trim().replace(/^\/+|\/+$/g, "").normalize("NFC");
   const dir = typed || document.getElementById("mdSel").value;
   if (!dir){ toast("폴더를 고르거나 입력하세요"); return; }

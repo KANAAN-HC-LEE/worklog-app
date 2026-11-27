@@ -315,7 +315,7 @@
     let done = 0; const total = fetchList.length;
     await pMap(fetchList, 8, async r => {
       const u = await fetchBlob(r.sha); r.text = r.base = utf8.decode(u); r.loaded = true; r.size = u.length; persist(r);
-      done++; if (progressCb) progressCb(done, total);
+      done++; if (progressCb) progressCb(done, total); else if (total > 20 && done % 20 === 0) toast(`깃허브에서 받는 중 ${done}/${total}`, 60000);
     });
     for (const [r, e] of mergeList) {
       const remote = utf8.decode(await fetchBlob(e.sha));
@@ -474,8 +474,9 @@
     const c = await gh("GET", `${R()}/git/commits/${head}`);
     let base = c.tree.sha, done = 0;
     const entries = [];
+    const texts = new Map();
     await pMap(list, 4, async ([p, f]) => {
-      if (TEXT_EXT.test(p)) entries.push({ path: p, mode: "100644", type: "blob", content: await f.text() });
+      if (TEXT_EXT.test(p)) { const t = await f.text(); texts.set(p, t); entries.push({ path: p, mode: "100644", type: "blob", content: t }); }
       else { const b = await gh("POST", `${R()}/git/blobs`, { content: bytesToB64(new Uint8Array(await f.arrayBuffer())), encoding: "base64" }); entries.push({ path: p, mode: "100644", type: "blob", sha: b.sha }); }
       done++; if (done % 10 === 0) toast(`올리는 중 ${done}/${list.length}`, 60000);
     });
@@ -486,6 +487,20 @@
     }
     const commit = await gh("POST", `${R()}/git/commits`, { message: `[${cfg.device}] 볼트에서 올리기 (${entries.length}개)`, tree: base, parents: [head] });
     await gh("PATCH", `${R()}/git/refs/heads/${encodeURIComponent(cfg.branch)}`, { sha: commit.sha, force: false });
+    /* 방금 올린 내용은 이 기기에도 그대로 넣는다 (다시 내려받지 않음) */
+    if ((await metaGet("head")) === head) {
+      toast("이 기기에 정리하는 중…", 60000);
+      const { map } = await remoteTree(commit.sha);
+      for (const [p, e] of map) {
+        if (isLocalOnly(p)) continue;
+        const old = files.get(p); if (old && old.dirty) continue;
+        const t = texts.get(p);
+        const r = { path: p, text: t ?? null, base: t ?? null, bin: t == null && !TEXT_EXT.test(p), sha: e.sha, dirty: false, deleted: false, size: e.size, mtime: Date.now(), loaded: t != null };
+        files.set(p, r); persist(r);
+      }
+      await flushPersist();
+      await metaSet("head", commit.sha);
+    }
     await sync();
     toast(`볼트 파일 ${entries.length}개를 올렸습니다`, 6000);
     reloadApp();
