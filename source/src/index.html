@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#5B3FC4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="업무일지">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -15,6 +15,7 @@
 <style>
 :root{--bg:#1b1b1d;--fg:#e8e6ef;--mut:#9a97a6;--card:#26252b;--line:#3a3842;--acc:#7B5CE8;--ok:#3fb27f;--warn:#e0a23a;--err:#e5534b;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 html,body{min-height:100vh;min-height:100dvh}
 /* 아이폰·아이패드 홈 화면 앱: 상태 표시줄(시계·배터리) 아래부터 앱을 그리고, 화면 맨 아래까지 채운다 */
@@ -37,7 +38,7 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .menu button{display:block;width:100%;text-align:left;margin-top:8px}
 .err{color:var(--err);font-size:13px}
-#boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut)}
+#boot{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut)}
 #boot img{width:72px;height:72px;border-radius:16px}
 #htoast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(56px,calc(env(safe-area-inset-bottom) + 48px));z-index:70;background:#111;color:#fff;border-radius:10px;padding:9px 14px;font-size:13.5px;max-width:90vw;box-shadow:0 2px 12px rgba(0,0,0,.5)}
 .hunk{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
