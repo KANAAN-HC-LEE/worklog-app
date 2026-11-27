@@ -1139,7 +1139,7 @@ function renderBday(){
   h += `<div class="bdrow"><input class="bdd" id="bdDate" placeholder="12/30 또는 1990-12-30" autocomplete="off"><input class="bdn" id="bdName" placeholder="이름" autocomplete="off"><button data-act="${id}">추가</button></div>`;
   h += `</details>`;
   el.innerHTML = h;
-  el.querySelector("details").addEventListener("toggle", e => { bdayOpen = e.target.open; });
+  el.querySelector("details").addEventListener("toggle", e => { bdayOpen = e.target.open; rememberOpen("birth", e.target.open); });
   for (const inp of el.querySelectorAll(".bdrow input")) inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); submitBday(); } });
 }
 async function submitBday(){
@@ -1182,7 +1182,7 @@ function parseDList(key){
   }
   for (let i = fmEnd(d.lines); i < d.lines.length; i++){
     const m = d.lines[i].match(DLINE_RE);
-    if (m) out.push({ i, raw: d.lines[i], date: `${m[1]}-${m[2]}-${m[3]}`, text: m[4].trim() });
+    if (m){ const sp = splitRep(m[4]); out.push({ i, raw: d.lines[i], date: `${m[1]}-${m[2]}-${m[3]}`, text: sp.rest.trim(), rep: sp.rep, until: sp.until }); }
   }
   return out;
 }
@@ -1190,7 +1190,7 @@ function dlistOn(key, dateStr){ return parseDList(key).filter(x => x.date === da
 let dlistIndex = {};
 function indexDLists(){
   dlistIndex = {};
-  for (const key of Object.keys(DLISTS)){ const m = {}; for (const x of parseDList(key)) (m[x.date] = m[x.date] || []).push(x); dlistIndex[key] = m; }
+  for (const key of Object.keys(DLISTS)){ const m = {}, reps = []; for (const x of parseDList(key)) if (x.rep) reps.push(x); else (m[x.date] = m[x.date] || []).push(x); m["\u0001"] = reps; dlistIndex[key] = m; }
 }
 const dOn = (key, ds) => {
   const m = dlistIndex[key]; if (!m) return [];
@@ -1199,7 +1199,8 @@ const dOn = (key, ds) => {
     if (ds.slice(5) === "02-28" && new Date(+ds.slice(0, 4), 1, 29).getMonth() !== 1) l = l.concat(m["02-29"] || []);
     return l;
   }
-  return m[ds] || [];
+  const reps = (m["\u0001"] || []).filter(x => occursOn(x, ds));
+  return reps.length ? (m[ds] || []).concat(reps) : (m[ds] || []);
 };
 /* 매년 반복 날짜(MM-DD)의 오늘 이후 가장 가까운 날 */
 function nextOcc(md, t){
@@ -1254,18 +1255,18 @@ function renderDList(key){
   if (!el) return;
   const t = todayDate(), today = ymd(t);
   const yearly = !!cfg.yearly, color = catColor(key);
-  const list = parseDList(key).map(x => yearly ? { ...x, date: nextOcc(x.md, t) } : x).sort((a, b) => yearly ? (a.md < b.md ? -1 : a.md > b.md ? 1 : 0) : (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const list = parseDList(key).map(x => yearly ? { ...x, date: nextOcc(x.md, t) } : x.rep ? { ...x, date: nextOccOf(x, t) || x.date } : x).sort((a, b) => yearly ? (a.md < b.md ? -1 : a.md > b.md ? 1 : 0) : (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const upcoming = yearly ? list.length : list.filter(x => x.date >= today).length;
   let h = `<details class="bday" ${cfg.open ? "open" : ""}><summary class="ph"><h2>${cfg.title}</h2><span class="cnt">${list.length ? `${upcoming}${cfg.unit}${yearly ? "" : " 남음"}` : ""}</span></summary>`;
   h += list.map(x => { const dt = parseYmd(x.date), past = !yearly && x.date < today;
-    return `<div class="item ${past ? "past" : ""}"><div class="bdate" style="width:auto;min-width:74px"><span class="dot" style="display:inline-block;margin-right:5px;vertical-align:middle;background:${color}"></span>${yearly ? `${+x.md.slice(0, 2)}/${+x.md.slice(3)}` : `${dt.getFullYear() !== t.getFullYear() ? dt.getFullYear() % 100 + "/" : ""}${dt.getMonth() + 1}/${dt.getDate()} (${wd(dt)})`}</div><div class="body">${inline(x.text)}</div>
+    return `<div class="item ${past ? "past" : ""}"><div class="bdate" style="width:auto;min-width:74px"><span class="dot" style="display:inline-block;margin-right:5px;vertical-align:middle;background:${color}"></span>${yearly ? `${+x.md.slice(0, 2)}/${+x.md.slice(3)}` : `${dt.getFullYear() !== t.getFullYear() ? dt.getFullYear() % 100 + "/" : ""}${dt.getMonth() + 1}/${dt.getDate()} (${wd(dt)})`}</div><div class="body">${inline(x.text)}${repLabel(x)}</div>
       <div class="acts">${btn("편집", () => editDList(key, x))}${btn("삭제", () => delBlock(key, x.raw), "danger")}</div></div>`; }).join("")
     || `<div class="empty">${files[key] ? "등록된 항목이 없습니다." : `${esc(subFor("cal").join("/") + "/" + cfg.name)} 파일은 처음 추가할 때 만들어집니다.`}</div>`;
   h += `<div class="bdrow"><input class="bdd" data-dd="${esc(key)}" placeholder="${yearly ? "매년 (12/25)" : "날짜 (12/25)"}" autocomplete="off"><input class="bdn" data-dt="${esc(key)}" placeholder="${esc(cfg.ph)}" autocomplete="off"><button data-act="${act(() => submitDList(key))}">추가</button></div>`;
   h += `</details>`;
   el.innerHTML = h;
   el.querySelector("details").addEventListener("toggle", e => {
-    cfg.open = e.target.open;
+    cfg.open = e.target.open; rememberOpen(key, e.target.open);
     try{ const st = {}; for (const k in DLISTS) st[k] = DLISTS[k].open; localStorage.setItem("worklog-dlist-open", JSON.stringify(st)); }catch{}
   });
   for (const inp of el.querySelectorAll(".bdrow input")) inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); submitDList(key); } });
@@ -1305,8 +1306,9 @@ function editDList(key, x){
     const m = v.match(/^(\S+)\s+([\s\S]+)$/);
     const ds = m && parseDListDate(m[1]);
     if (!ds){ toast("첫 부분을 날짜로 써 주세요 (예: 2026-12-25 성탄절)"); return; }
-    await mutate(key, lines => { if (!replaceRaw(lines, x.raw, dLine(ds, m[2].replace(/\n/g, " ")))) return false; sortDList(lines); });
-  }, async () => delBlock(key, x.raw));
+    const r = dlgRepValue(); if (!r) return;
+    await mutate(key, lines => { if (!replaceRaw(lines, x.raw, withRep(dLine(ds, m[2].replace(/\n/g, " ")), r))) return false; sortDList(lines); });
+  }, async () => delBlock(key, x.raw), { repeat: true, rep: x.rep, until: x.until });
 }
 
 /* ========= 달력 ========= */
@@ -1416,9 +1418,9 @@ function catListItems(t){
     }
     if (!DLISTS[c.id]) continue;
     for (const x of parseDList(c.id)){
-      const ds = DLISTS[c.id].yearly ? nextOcc(x.md, t) : x.date;
-      if (ds < today) continue;
-      out.push({ date: ds, text: x.text, cat: c, edit: () => editDList(c.id, x), del: () => delBlock(c.id, x.raw) });
+      const ds = DLISTS[c.id].yearly ? nextOcc(x.md, t) : x.rep ? nextOccOf(x, t) : x.date;
+      if (!ds || ds < today) continue;
+      out.push({ date: ds, text: x.text, rep: x.rep, until: x.until, cat: c, edit: () => editDList(c.id, x), del: () => delBlock(c.id, x.raw) });
     }
   }
   return out;
@@ -1427,7 +1429,7 @@ function extraHtml(x, t){
   const dt = parseYmd(x.date);
   return `<div class="item ev">
     <div class="date">${dt.getMonth()+1}/${dt.getDate()} (${wd(dt)})</div>
-    <div class="body"><span class="dd ${ddCls(dt,t)}">${ddLabel(dt,t)}</span><span class="csrc" style="background:${x.cat.color}" title="${esc(x.cat.name)}"></span>${x.raw ? x.text : inline(x.text)}</div>
+    <div class="body"><span class="dd ${ddCls(dt,t)}">${ddLabel(dt,t)}</span><span class="csrc" style="background:${x.cat.color}" title="${esc(x.cat.name)}"></span>${x.raw ? x.text : inline(x.text)}${repLabel(x)}</div>
     <div class="acts">${btn("편집", x.edit)}${btn("삭제", x.del, "danger")}</div>
   </div>`;
 }
@@ -1792,9 +1794,9 @@ document.getElementById("dlgDelete").onclick = async () => {
    앱 설정 파일의 「일정 카테고리:」 줄(JSON)에 사람마다 저장 · 색상·달력 표시·일정 목록 포함 */
 const CAT_BUILTIN = [
   { id: "sched", name: "일정", color: "#4f8cff", type: "date", cal: true, list: true, builtin: true },
-  { id: "holi", name: "휴일", color: "#ef4b4b", type: "date", cal: true, list: false, builtin: true },
-  { id: "pers", name: "개인 일정", color: "#34c26b", type: "date", cal: true, list: false, builtin: true },
-  { id: "birth", name: "생일", color: "#f2c14e", type: "yearly", cal: true, list: false, builtin: true },
+  { id: "holi", name: "휴일", color: "#ef4b4b", type: "date", cal: true, list: false, open: false, builtin: true },
+  { id: "pers", name: "개인 일정", color: "#34c26b", type: "date", cal: true, list: false, open: true, builtin: true },
+  { id: "birth", name: "생일", color: "#f2c14e", type: "yearly", cal: true, list: false, open: false, builtin: true },
 ];
 let CATS = CAT_BUILTIN.map(c => ({ ...c }));
 let SETTINGS = {};
@@ -1808,16 +1810,24 @@ function applyCatSettings(){
   for (const s of saved){
     if (!s || !s.id || out.some(x => x.id === s.id)) continue;
     const b = CAT_BUILTIN.find(x => x.id === s.id);
-    if (b) out.push({ ...b, color: COLOR_RE.test(s.color) ? s.color : b.color, cal: s.cal !== false, list: s.list === undefined ? b.list : !!s.list });
-    else if (s.name) out.push({ id: String(s.id), name: String(s.name), color: COLOR_RE.test(s.color) ? s.color : "#a78bfa", type: s.type === "yearly" ? "yearly" : "date", cal: s.cal !== false, list: !!s.list });
+    if (b) out.push({ ...b, color: COLOR_RE.test(s.color) ? s.color : b.color, cal: s.cal !== false, list: s.list === undefined ? b.list : !!s.list, open: s.open === undefined ? b.open : !!s.open });
+    else if (s.name) out.push({ id: String(s.id), name: String(s.name), color: COLOR_RE.test(s.color) ? s.color : "#a78bfa", type: s.type === "yearly" ? "yearly" : "date", cal: s.cal !== false, list: !!s.list, open: s.open !== false });
   }
   for (const b of CAT_BUILTIN) if (!out.some(x => x.id === b.id)) out.push({ ...b });
   CATS = out;
+  for (const c of CATS){ if (c.id === "birth") bdayOpen = c.open !== false && !!c.open; else if (DLISTS[c.id] && c.open !== undefined) DLISTS[c.id].open = !!c.open; }
   for (const k of Object.keys(DLISTS)) if (DLISTS[k].user) delete DLISTS[k];
-  for (const c of CATS) if (!c.builtin) DLISTS[c.id] = { name: c.name + ".md", title: c.name, unit: "건", ph: "내용", open: dlistOpenSaved[c.id] === undefined ? true : !!dlistOpenSaved[c.id], user: true, yearly: c.type === "yearly" };
+  for (const c of CATS) if (!c.builtin) DLISTS[c.id] = { name: c.name + ".md", title: c.name, unit: "건", ph: "내용", open: c.open !== false, user: true, yearly: c.type === "yearly" };
 }
 function catsJson(list){
-  return JSON.stringify(list.map(c => c.builtin ? { id: c.id, color: c.color, cal: c.cal, list: c.list } : { id: c.id, name: c.name, type: c.type, color: c.color, cal: c.cal, list: c.list }));
+  return JSON.stringify(list.map(c => c.builtin ? { id: c.id, color: c.color, cal: c.cal, list: c.list, ...(c.id === "sched" ? {} : { open: !!c.open }) } : { id: c.id, name: c.name, type: c.type, color: c.color, cal: c.cal, list: c.list, open: c.open !== false }));
+}
+/* 목록 칸을 펼치거나 접으면 그 상태를 설정에 저장 (모든 기기 공통) */
+let catOpenT = null;
+function rememberOpen(id, open){
+  const c = catOf(id); if (!c || !!c.open === !!open) return;
+  c.open = !!open;
+  clearTimeout(catOpenT); catOpenT = setTimeout(() => saveCats(), 800);
 }
 async function saveCats(){
   const v = catsJson(CATS);
@@ -1842,6 +1852,7 @@ function drawCatList(){
     <span class="cn">${esc(c.name)} <span class="ct">${c.type === "yearly" ? "매년 반복" : "날짜 지정"}${c.builtin ? "" : " · 직접 만듦"}</span></span>
     <label><input type="checkbox" data-k="cal" ${c.cal ? "checked" : ""}>달력</label>
     <label><input type="checkbox" data-k="list" ${c.list ? "checked" : ""}>일정 목록</label>
+    ${c.id === "sched" ? "" : `<label title="달력 아래 목록 칸을 펼친 채로 둘지"><input type="checkbox" data-k="open" ${c.open ? "checked" : ""}>펼쳐 두기</label>`}
     <button data-k="up" title="위로">↑</button><button data-k="down" title="아래로">↓</button>
     ${c.builtin ? "" : `<button class="danger" data-k="del" title="카테고리를 목록에서 뺍니다 (파일은 그대로 남습니다)">빼기</button>`}
   </div>`).join("");
@@ -1850,7 +1861,7 @@ document.getElementById("catList").addEventListener("input", e => {
   const row = e.target.closest(".catrow"); if (!row) return;
   const c = catDraft[+row.dataset.i], k = e.target.dataset.k;
   if (k === "color") c.color = e.target.value;
-  else if (k === "cal" || k === "list") c[k] = e.target.checked;
+  else if (k === "cal" || k === "list" || k === "open") c[k] = e.target.checked;
 });
 document.getElementById("catList").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -1867,7 +1878,7 @@ document.getElementById("catAdd").onclick = () => {
   if (/[\\/:*?"<>|#^\[\]]/.test(name) || name.startsWith(".")){ toast("이름에 / \\ : * ? \" < > | # ^ [ ] 는 쓸 수 없습니다"); return; }
   const taken = new Set([...catDraft.map(c => c.name), "생일 목록", "휴일 목록", "개인 일정", "앱 설정", "식수 계획", "인원 목록"]);
   if (taken.has(name)){ toast("같은 이름이 이미 있습니다"); return; }
-  catDraft.push({ id: "cat_" + Date.now().toString(36), name, type: document.getElementById("catNewType").value === "yearly" ? "yearly" : "date", color: document.getElementById("catNewColor").value, cal: true, list: true });
+  catDraft.push({ id: "cat_" + Date.now().toString(36), name, type: document.getElementById("catNewType").value === "yearly" ? "yearly" : "date", color: document.getElementById("catNewColor").value, cal: true, list: true, open: true });
   inp.value = "";
   const pal = ["#a78bfa", "#00bcd4", "#ff8a3d", "#e85d9e", "#8bc34a", "#9e9e9e", "#5c6bc0", "#d4a373"];
   const used = new Set(catDraft.map(c => c.color.toLowerCase()));

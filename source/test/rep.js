@@ -65,6 +65,27 @@ function seedFrom(dir){ const o = {}; (function walk(d, pre){ for (const n of fs
   });
   check(unit.every(Boolean), "매월 말일·윤년·끝나는 날 계산: " + unit.join(","));
   await page.screenshot({ path: OUT + "/r2-list.png" });
+  // 카테고리 칸(개인 일정) 항목 반복
+  const persPath = Object.keys(gh.headFiles()).find(p => /개인 일정\.md$/.test(p));
+  await A.evaluate(async (st) => { document.querySelector('[data-dd="pers"]').value = st; document.querySelector('[data-dt="pers"]').value = "요가 반복시험"; await submitDList("pers"); }, start);
+  await sleep(1500);
+  await A.evaluate(() => { const x = parseDList("pers").find(i => /요가 반복시험/.test(i.text)); editDList("pers", x); });
+  check(await A.isVisible("#dlgRep"), "개인 일정 편집 창에도 반복 선택");
+  await A.selectOption("#dlgRepSel", "매주"); await A.click("#dlgSave"); await sleep(5000);
+  check(/요가 반복시험 🔁매주/.test(gh.headFiles()[persPath] || ""), "개인 일정.md 에 🔁매주 저장");
+  const pc = await A.evaluate(() => Object.keys(calEvents).length >= 0 && [...document.querySelectorAll(".cal td[data-date]")].filter(td => dOn("pers", td.dataset.date).some(x => /요가/.test(x.text))).length);
+  check(pc >= 4, "달력에 개인 일정 반복 표시: " + pc);
+  check(await A.evaluate(() => document.getElementById("p-pers").innerText.includes("🔁 매주")), "개인 일정 칸에 🔁 표시");
+  // 펼쳐 두기 설정
+  await A.evaluate(() => openCatDlg());
+  await A.check('#catList .catrow:nth-child(2) input[data-k="open"]');
+  await A.click("#catSave"); await sleep(4000);
+  const setf = Object.keys(gh.headFiles()).find(p => p.endsWith("/앱 설정.md"));
+  check(/"id":"holi"[^}]*"open":true/.test(gh.headFiles()[setf] || ""), "휴일 펼쳐 두기 저장");
+  check(await A.evaluate(() => document.querySelector("#p-holi details").open), "휴일 칸 펼쳐짐");
+  await A.evaluate(() => { document.querySelector("#p-holi details").open = false; });
+  await sleep(4500);
+  check(/"id":"holi"[^}]*"open":false/.test(gh.headFiles()[setf] || ""), "칸을 접으면 설정에도 접힘 저장");
   check(!errs.length, "페이지 오류 없음 " + errs.join(" | "));
   console.log(fails ? `실패 ${fails}개` : "모두 통과");
   await browser.close(); process.exit(fails ? 1 : 0);
