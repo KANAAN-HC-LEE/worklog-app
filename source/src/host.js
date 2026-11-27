@@ -612,6 +612,8 @@
       readAbs: null,
     };
     const f = $("#app");
+    const iosApp = (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches) && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+    if (iosApp) f.addEventListener("load", () => { try { f.contentDocument.documentElement.classList.add("ios-app"); } catch { } });
     f.src = "app.html?v=" + (window.WL_VERSION || "");
     f.hidden = false;
     state.ready = true;

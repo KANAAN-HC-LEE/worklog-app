@@ -13,7 +13,7 @@ PATCHES = [
     ('if (HOST) document.documentElement.classList.add("in-obsidian");',
      'if (HOST) document.documentElement.classList.add(HOST.web ? "in-web" : "in-obsidian");'),
     ('.in-obsidian #btnChange, .in-obsidian [data-hnew], .in-obsidian #pdfNewTab{display:none !important}',
-     '.in-obsidian #btnChange, .in-obsidian [data-hnew], .in-obsidian #pdfNewTab{display:none !important}\n.in-web #btnChange,.in-web #btnReorg{display:none !important}\n.in-web main{padding-bottom:56px}'),
+     '.in-obsidian #btnChange, .in-obsidian [data-hnew], .in-obsidian #pdfNewTab{display:none !important}\n.in-web #btnChange,.in-web #btnReorg{display:none !important}\n.in-web main{padding-bottom:56px}\n.ios-app header{padding-top:52px !important}'),
     # PDF: 웹앱에서는 앱 안에서 바로 보기 (옵시디언 탭 대신)
     ('if (!HOST && pdfCur && !document.querySelector("#pdfFrameWrap iframe"))',
      'if ((!HOST || HOST.web) && pdfCur && !document.querySelector("#pdfFrameWrap iframe"))'),
