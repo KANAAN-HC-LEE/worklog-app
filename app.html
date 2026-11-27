@@ -1,0 +1,3005 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업무일지</title>
+<style>
+:root{
+  --bg:#1b1b1d; --panel:#242427; --panel2:#2c2c30; --line:#38383d; --text:#e6e6e8; --muted:#9a9aa2;
+  --accent:#8b7cf6; --accent2:#6ea8fe; --ok:#4cc38a; --warn:#f2c14e; --danger:#ef6b6b; --mark:rgba(242,193,78,.35);
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard",sans-serif}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--danger)}
+input,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
+
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 20px}
+.toprow{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.today{font-size:20px;font-weight:700}
+.next{color:var(--muted)}
+.next b{color:var(--text);font-weight:600}
+.spacer{flex:1}
+.status{color:var(--muted);font-size:12px}
+.status.err{color:var(--danger)}
+.hint{color:var(--muted);font-size:12px;margin-top:6px}
+.hint code{background:var(--panel2);padding:1px 5px;border-radius:4px;color:var(--text)}
+
+main{--w1:27%;--w3:33%;display:grid;grid-template-columns:var(--w1) 14px minmax(0,1fr) 14px var(--w3);padding:16px 20px 40px;align-items:start}
+.gutter{align-self:stretch;cursor:col-resize;position:relative;touch-action:none}
+.gutter::after{content:"";position:absolute;top:0;bottom:0;left:6px;width:2px;border-radius:2px;background:transparent;transition:background .15s}
+.gutter:hover::after,.gutter.drag::after{background:var(--accent)}
+body.resizing{cursor:col-resize;user-select:none}
+@media (max-width:720px){main{grid-template-columns:1fr;padding:12px;gap:16px}.gutter{display:none}header{padding:10px 12px}.today{font-size:17px}}
+/* 아이패드 등 중간 폭: 2열 (왼쪽 일정·달력·생일 + 완료 목록, 오른쪽 To-Do·Siri·협업·구상중) */
+@media (min-width:721px) and (max-width:1180px){
+  main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;padding:14px 14px 40px}
+  .gutter{display:none}
+  #col1{grid-column:1;grid-row:1}
+  #col2{grid-column:2;grid-row:1 / span 2}
+  #col3{grid-column:1;grid-row:2}
+}
+/* 터치 화면(아이패드·아이폰): 마우스를 올려야 보이던 버튼을 항상 보이게 */
+@media (hover:none), (pointer:coarse){
+  .item{flex-wrap:wrap}
+  .item .acts{display:flex;width:100%;justify-content:flex-end;flex-wrap:wrap}
+  .card .acts{display:flex;position:static;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+  .hrow .hx{display:inline-block}
+  .acts button,.hrow .hx{padding:4px 10px;font-size:13px}
+}
+@media (max-width:720px){
+  #pdfView{grid-template-columns:1fr;grid-template-rows:auto minmax(60vh,1fr);height:auto;padding:10px 12px}
+  .pdfside{max-height:45vh}
+  #mealView{padding:10px 12px}
+  #mealView .panel{overflow-x:auto}
+}
+/* 아이패드·아이폰: 항상 1열 */
+.onecol main{grid-template-columns:minmax(0,1fr) !important;padding:12px 12px 40px;row-gap:14px}
+.onecol .gutter{display:none !important}
+.onecol #col1,.onecol #col2,.onecol #col3{grid-column:1 !important;grid-row:auto !important}
+.onecol #memoList{grid-template-columns:minmax(0,1fr)}
+.onecol #pdfView{grid-template-columns:1fr;grid-template-rows:auto minmax(60vh,1fr);height:auto}
+.onecol .pdfside{max-height:45vh}
+/* 옵시디언 플러그인 안에서 열릴 때 */
+.in-obsidian #btnChange, .in-obsidian [data-hnew], .in-obsidian #pdfNewTab{display:none !important}
+.in-web #btnChange,.in-web #btnReorg{display:none !important}
+.in-web main{padding-bottom:56px}
+
+.cal{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.cal th{font-size:11px;color:var(--muted);font-weight:600;padding:2px 0 6px}
+.cal td{text-align:center;vertical-align:top;padding:3px 0;height:44px;border-top:1px solid var(--line)}
+.cal td.wk{color:var(--muted);font-size:11px;width:34px;padding-top:6px}
+.cal .dn{display:inline-block;min-width:24px;padding:1px 4px;border-radius:12px;font-size:13px}
+.cal td.out{opacity:.4}
+.cal td.sun .dn{color:#e88}
+.cal td.sat .dn{color:#8ab4f8}
+.cal td.today .dn{background:var(--accent);color:#fff;font-weight:700}
+.cal td.has{cursor:default}
+.cal td.has:hover{background:var(--panel2)}
+.dots{display:flex;justify-content:center;gap:3px;margin-top:3px;flex-wrap:wrap;line-height:1}
+.dot{width:7px;height:7px;border-radius:50%;background:#4f8cff}
+.dots .more{font-size:10px;color:#4f8cff}
+.dot.bd{background:#f2c14e}
+.dot.hol{background:#ef4b4b}
+.dots .more.hol{color:#ef4b4b}
+.dot.pers{background:#34c26b}
+.dots .more.pers{color:#34c26b}
+#tip .thol{padding:3px 0;color:#ff7b7b}
+#tip .tper{padding:3px 0;color:#5fd68c}
+.item.past{opacity:.45}
+.dots .more.bd{color:#f2c14e}
+#tip .tbd{padding:3px 0;color:#f2c14e}
+details.bday > summary{list-style:none;cursor:pointer;margin:0}
+details.bday > summary::-webkit-details-marker{display:none}
+details.bday > summary h2::before{content:"▸ ";color:var(--muted)}
+details.bday[open] > summary h2::before{content:"▾ "}
+details.bday[open] > summary{margin-bottom:8px}
+.bdrow{display:flex;gap:6px;margin-top:6px}
+.bdrow input{padding:4px 8px;font-size:13px;min-width:0}
+.bdrow .bdd{width:42%}
+.bdrow .bdn{flex:1}
+.bdate{width:52px;flex-shrink:0;color:var(--muted);font-variant-numeric:tabular-nums}
+.calnav{display:flex;align-items:center;gap:6px}
+.calnav button{padding:0 8px}
+#tip{position:fixed;z-index:30;max-width:340px;background:#111114;border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.45);font-size:13px;pointer-events:none;display:none}
+#tip .tdate{font-weight:700;margin-bottom:4px}
+#tip .tev{padding:3px 0;border-top:1px solid var(--line)}
+#tip .tev:first-of-type{border-top:0}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+section.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.ph{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ph h2{font-size:15px;margin:0}
+.ph .cnt{color:var(--muted);font-size:12px}
+.ph .spacer{flex:1}
+.group{color:var(--muted);font-size:12px;font-weight:600;margin:10px 0 4px;letter-spacing:.02em}
+.group:first-child{margin-top:0}
+
+.item{position:relative;display:flex;gap:8px;padding:6px 6px;border-radius:6px;align-items:flex-start}
+.item:hover{background:var(--panel2)}
+.item .body{flex:1;min-width:0;word-break:break-word}
+.item .acts{display:none;gap:4px;flex-shrink:0}
+.item:hover .acts{display:flex}
+.acts button{padding:1px 7px;font-size:12px}
+.child{color:#c9c9cf;font-size:13px;white-space:pre-wrap}
+.done-line{color:var(--muted)}
+.check{width:18px;height:18px;border:1.5px solid var(--muted);border-radius:5px;flex-shrink:0;margin-top:2px;cursor:pointer;background:none;padding:0}
+.check:hover{border-color:var(--ok);background:rgba(76,195,138,.15)}
+
+.ev{display:flex;gap:10px}
+.ev .date{width:74px;flex-shrink:0;color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px;padding-top:1px}
+.dd{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border-radius:9px;margin-right:6px;background:var(--panel2);color:var(--muted);vertical-align:1px}
+.dd.d0{background:var(--danger);color:#fff}
+.dd.d3{background:var(--warn);color:#222}
+.past{opacity:.45}
+
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;position:relative}
+.card .acts{position:absolute;top:6px;right:6px;display:none;gap:4px}
+.card:hover .acts{display:flex}
+.card.isdone{opacity:.55}
+.card .head{font-weight:600}
+.person{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.person:first-child{border-top:0;margin-top:0;padding-top:0}
+.person .pname{font-weight:600;display:flex;gap:8px;align-items:center}
+.person .pname .spacer{flex:1}
+.addrow{display:flex;gap:6px;margin-top:6px}
+.addrow input{flex:1;padding:4px 8px;font-size:13px}
+
+.day{border-top:1px solid var(--line);padding:6px 0}
+.day summary{cursor:pointer;color:var(--muted);font-weight:600;list-style:none;display:flex;gap:8px}
+.day summary::-webkit-details-marker{display:none}
+.day summary::before{content:"▸";width:10px}
+.day[open] summary::before{content:"▾"}
+.day summary .c{font-weight:400}
+.empty{color:var(--muted);font-size:13px;padding:4px 6px}
+.warnbox{color:var(--warn);font-size:13px}
+
+#connect,#boot{max-width:520px;margin:12vh auto;text-align:center;padding:0 20px}
+#boot p{color:var(--muted)}
+#connect h1{font-size:24px}
+#connect p{color:var(--muted)}
+#connect button{font-size:16px;padding:10px 22px;margin-top:8px}
+
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:16px;width:min(640px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h3{margin:0 0 8px;font-size:15px}
+dialog textarea{width:100%;min-height:180px;tab-size:4;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+dialog .row{display:flex;gap:8px;margin-top:10px}
+dialog .note{color:var(--muted);font-size:12px;margin-top:6px}
+.siriwhen{color:var(--muted);font-size:12px;margin-right:6px;font-variant-numeric:tabular-nums}
+a.wl{color:var(--accent,#60a5fa);text-decoration:none;border-bottom:1px dashed currentColor;cursor:pointer}
+.ph h2 a.wl{border-bottom:none;color:inherit}
+dialog.pagedlg{width:min(980px,94vw);height:88vh;padding:0}
+dialog.pagedlg[open]{display:flex;flex-direction:column}
+.pgh{display:flex;align-items:center;gap:6px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.pgh h3{margin:0;font-size:16px}
+.pgh .note{margin:2px 0 0}
+.pgh a{font-size:13px;padding:0 6px}
+#pgBody{flex:1;overflow:auto;padding:14px 16px}
+#pgBody textarea{width:100%;height:calc(100% - 48px);min-height:300px;tab-size:4;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+#newPgDlg label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+#newPgDlg input,#newPgDlg select{width:100%}
+#newPgDlg textarea{min-height:110px}
+.tabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px}
+.tabs button{border:0;background:none;padding:4px 12px;color:var(--muted)}
+.tabs button.on{background:var(--accent);color:#fff}
+#mealView{padding:16px 20px 40px}
+#memoView{padding:14px 20px 40px;max-width:1200px;margin:0 auto}
+.memobar{display:flex;gap:8px;align-items:center}
+#memoSearch{flex:1;min-width:0}
+#memoDirBtn{max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#memoDirDlg .mdl{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+@media (max-width:720px){ .memobar{flex-wrap:wrap} #memoSearch{flex-basis:100%} #memoDirBtn{max-width:none;flex:1} }
+.memoinfo{color:var(--muted);font-size:12px;margin:8px 2px}
+#memoList{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+#memoList .msec{grid-column:1/-1;color:var(--muted);font-size:12px;font-weight:700;margin:10px 2px 0;letter-spacing:.02em}
+.memoitem{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-width:0}
+.memoitem:hover{border-color:var(--accent)}
+.memoitem.fav{border-color:rgba(242,193,78,.55)}
+.memoitem .mt{font-weight:700;word-break:break-all}
+.memoitem .mt .star{color:var(--warn);margin-right:4px}
+.memoitem .ms{color:var(--muted);font-size:13px;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.memoitem .mm{color:var(--muted);font-size:11px;margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.mtag,a.tag{background:rgba(139,124,246,.18);color:#b9adff;border-radius:10px;padding:0 7px;font-size:.92em;text-decoration:none;cursor:pointer}
+a.tag:hover{text-decoration:none;background:rgba(139,124,246,.32)}
+.ctxmenu{position:fixed;z-index:60;background:#111114;border:1px solid var(--line);border-radius:10px;padding:4px;min-width:210px;box-shadow:0 8px 28px rgba(0,0,0,.5)}
+.ctxmenu .cmt{font-size:12px;color:var(--muted);padding:6px 12px 4px;word-break:break-all}
+.ctxmenu button{display:block;width:100%;text-align:left;border:none;background:none;padding:9px 12px;border-radius:6px}
+.ctxmenu button:hover{background:var(--panel2)}
+.emb{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:.92em;cursor:pointer}
+.embbox{display:block;border-left:3px solid var(--accent);background:var(--panel2);border-radius:6px;padding:6px 10px;margin:6px 0;font-weight:400;cursor:default}
+.embbox .et{font-size:12px;color:var(--muted);margin-bottom:4px}
+.embbox .el{white-space:pre-wrap}
+img.embimg{display:block;max-width:100%;max-height:70vh;border-radius:6px;margin:6px 0}
+#pdfView{display:grid;grid-template-columns:minmax(220px,22%) 1fr;gap:14px;padding:14px 20px;height:calc(100vh - 70px);box-sizing:border-box}
+.pdfside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;min-height:0}
+.pdfh{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+#pdfSearch{width:100%;margin-bottom:8px}
+#pdfList{overflow:auto;flex:1 1 55%;min-height:80px}
+.htmlsec{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;display:flex;flex-direction:column;flex:0 1 45%;min-height:0}
+#htmlList{overflow:auto;min-height:0}
+#htmlAdd input{width:100%;margin-bottom:6px}
+#htmlAdd .note{color:var(--muted);font-size:11px}
+.hrow{display:flex;align-items:center;gap:2px}
+.hrow .pf{flex:1}
+.hrow .hx{display:none;font-size:11px;padding:2px 6px}
+.hrow:hover .hx{display:inline-block}
+#pdfList .pf,#htmlList .pf{display:block;width:100%;text-align:left;border:none;background:none;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--text);font-size:13px;line-height:1.35;word-break:break-all}
+#htmlList .pf:hover{background:var(--panel2)}
+#htmlList .pf.on{background:var(--accent);color:#fff}
+#htmlList .pf small{display:block;opacity:.65;font-size:11px}
+#pdfList .pf{display:block;width:100%;text-align:left;border:none;background:none;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--text);font-size:13px;line-height:1.35;word-break:break-all}
+#pdfList .pf:hover{background:var(--panel2)}
+#pdfList .pf.on{background:var(--accent);color:#fff}
+#pdfList .pf small{display:block;opacity:.65;font-size:11px}
+#pdfList .pg{color:var(--muted);font-size:12px;font-weight:600;margin:10px 4px 4px}
+.pdfmain{display:flex;flex-direction:column;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pdfbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
+#pdfView.noside{grid-template-columns:1fr}
+#pdfView.noside .pdfside{display:none}
+.pdfh .fold{border:none;background:none;padding:2px 4px;font-weight:700;color:var(--text);cursor:pointer;font-size:14px}
+.pdfh .fold .tri{display:inline-block;width:12px;color:var(--muted);transition:transform .15s}
+.pdfside.pdfclosed #pdfList, .pdfside.pdfclosed #pdfSearchHint{display:none}
+.pdfside.pdfclosed #pdfFold .tri, .pdfside.htmlclosed #htmlFold .tri{transform:rotate(-90deg)}
+.pdfside.htmlclosed #htmlList, .pdfside.htmlclosed #htmlAdd{display:none}
+.pdfside.htmlclosed .htmlsec{flex:0 0 auto}
+.pdfside.pdfclosed .htmlsec{flex:1 1 auto}
+.pdfside.pdfclosed.htmlclosed .htmlsec{flex:0 0 auto}
+#pdfFrameWrap{flex:1;min-height:0}
+#pdfFrameWrap iframe{width:100%;height:100%;border:0;background:#525659}
+.mealbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.grip{color:#5d5d64;cursor:grab;margin-right:6px;font-size:11px;letter-spacing:-2px}
+#mealView tr.dragging{opacity:.4}
+#mealView tr.dropbefore td{box-shadow:inset 0 2px 0 var(--accent)}
+#mealView tr.dropafter td{box-shadow:inset 0 -2px 0 var(--accent)}
+.panel.editing{outline:1px solid var(--accent)}
+#mealView tr.hiddenrow td{opacity:.45}
+#mealView tr.hiddenrow td.rl{opacity:.7}
+.mt td.rl em.hidtag{color:var(--muted)}
+.mt td.rl .eye{float:right;padding:0 6px;font-size:11px;margin-right:4px}
+.spview .dcard.none{opacity:.55}
+.spview .dt{margin-bottom:8px}
+.spview .dt th{text-align:left}
+.spview .cntb{font-weight:400;margin-left:6px}
+.spview td.memo{white-space:pre-wrap;line-height:1.5}
+.spnone{text-align:center;color:#999;padding:6px 0;font-size:13px}
+.spmemo{margin-top:3px;padding-top:3px;border-top:1px dashed var(--line);color:var(--muted)}
+.wtabs button.daily{border-style:dashed}
+.wtabs button.daily.on{border-style:solid}
+.dailybar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.dailybar .spacer{flex:1}
+.dailygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;align-items:start}
+.dcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.dcard .dtitle{font-weight:700;font-size:15px;margin-bottom:6px;text-align:center}
+.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt td,.dt th{border:1px solid var(--line);padding:3px 6px;text-align:left;white-space:nowrap}
+.dt th{font-weight:600;color:var(--muted)}
+.dt th.sp{color:var(--warn)}
+.dt td.no,.dt tr.orang td:first-child{color:var(--muted);text-align:center;width:44px}
+.dt tr.orang td{font-weight:700;text-align:center}
+.dailygrid.light .dcard{background:#fff;border-color:#d9d9de;color:#1d1d1f}
+.dailygrid.light .dcard.tday{outline:2px solid var(--accent)}
+.dailygrid.light .dt td,.dailygrid.light .dt th{border-color:#d0d0d6}
+.dailygrid.light .dt th{background:#f1f1f4;color:#333}
+.dailygrid.light .dt th.sp{color:#a36a00}
+.dailygrid.light .dt tr.orang td{background:#fafae6}
+.dailygrid.light .dt td.no{color:#888}
+.hidechk{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none}
+.wtabs{display:flex;gap:4px;flex-wrap:wrap}
+.wtabs button{display:flex;flex-direction:column;align-items:center;line-height:1.25;padding:4px 12px}
+.wtabs button small{color:var(--muted);font-size:11px}
+.wtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.wtabs button.on small{color:#e6e0ff}
+.mealbar .spacer{flex:1}
+.mealgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+@media (max-width:1000px){.mealgrid{grid-template-columns:1fr}}
+.mealmain{display:flex;flex-direction:column;gap:16px;min-width:0}
+.mealside{position:sticky;top:110px}
+.mt{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.mt th{font-size:12px;color:var(--muted);font-weight:600;padding:4px 0;text-align:center;line-height:1.3}
+.mt th span{font-weight:400}
+.mt th.sun{color:#e88}.mt th.sat{color:#8ab4f8}
+.mt th.tday{color:var(--accent)}
+.mt td{text-align:center;border-top:1px solid var(--line);padding:5px 2px;font-size:13px}
+.mt td.rl,.mt th.rl{text-align:left;width:190px;padding-left:4px}
+.mt td.rl{cursor:pointer}
+.mt td.rl small{color:var(--muted);margin-left:6px;font-size:11px}
+.mt td.rl em{font-style:normal;font-size:10px;color:var(--warn);margin-left:6px}
+.mt td.mc{cursor:pointer;color:var(--accent2);font-size:15px;user-select:none}
+.mt td.mc:hover{background:var(--panel2)}
+.mt td.mc.on{background:rgba(110,168,254,.12)}
+.mt td.mc.we{background-image:linear-gradient(rgba(255,255,255,.025),rgba(255,255,255,.025))}
+.mt tr.cntrow td{color:var(--muted);font-size:12px;border-top:0}
+.mt.sum td{font-weight:600}.mt.sum td.zero{color:#555;font-weight:400}
+.mt.plist td{text-align:left;padding-left:6px}
+.mt .acts2{white-space:nowrap;text-align:right}
+.mt .acts2 button{padding:1px 7px;font-size:12px}
+.addrow select{flex:1;font:inherit;font-size:13px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.spgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+@media (max-width:720px){.spgrid{grid-template-columns:repeat(2,1fr)}}
+.spday{background:var(--panel2);border-radius:8px;padding:6px;min-height:70px;font-size:12px}
+.spday.tday{outline:1px solid var(--accent)}
+.sph{color:var(--muted);font-weight:600;margin-bottom:4px}
+.spc{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 6px;margin-bottom:4px;cursor:pointer}
+.spc:hover{border-color:var(--accent)}
+.spc span{color:var(--muted)}
+.spadd{width:100%;padding:2px;font-size:12px;background:none;border-style:dashed}
+.daypick{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.daypick button{padding:2px 8px;font-size:12px}
+pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;font-size:13px;max-height:60vh;overflow:auto;margin:0 0 8px}
+.mdlist{max-height:50vh;overflow:auto;margin-top:8px;columns:2;font-size:13px}
+.mdlist label{display:block;padding:2px 0;break-inside:avoid}
+.mdlist .group{column-span:all}
+.mdlist small{color:var(--muted)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:8px;display:none;z-index:20}
+</style>
+</head>
+<body>
+
+<div id="boot">
+  <h1>업무일지</h1>
+  <p id="bootMsg">불러오는 중…</p>
+  <p id="bootErr" class="warnbox"></p>
+  <div style="display:flex;gap:8px;justify-content:center"><button id="bootReload" hidden>다시 시도</button><button class="primary" id="bootPick" hidden>볼트 폴더 다시 연결</button></div>
+</div>
+<div id="connect" hidden>
+  <h1>업무일지</h1>
+  <p>옵시디언 볼트 폴더(<b>IOS</b>)를 선택하면 <code>0-0. 업무일지/- 0 업무일지.md</code>를 기준으로, 그 안에 <code>![[...]]</code>로 넣은 파일들을 직접 읽고 씁니다.<br>
+  Chrome에서 "파일 수정 허용"을 묻으면 허용해 주세요. 한 번 연결하면 다음부터는 버튼 한 번이면 열립니다.</p>
+  <button class="primary" id="btnConnect">볼트 폴더 연결</button>
+  <div><button id="btnReconnect" hidden>다시 열기 (이전 폴더)</button></div>
+  <p id="connectMsg" class="warnbox"></p>
+</div>
+
+<div id="app" hidden>
+<header>
+  <div class="toprow">
+    <nav class="tabs"><button data-tab="journal" class="on">업무일지</button><button data-tab="memo">메모</button><button data-tab="meal">식수인원관리</button><button data-tab="pdf">PDF · HTML</button></nav>
+    <div class="today" id="today"></div>
+    <div class="next" id="next"></div>
+    <div class="spacer"></div>
+    <span class="status" id="status"></span>
+    <button id="btnReorg" class="primary" hidden title="볼트를 0. 메인 폴더 구조로 정리합니다">0. 메인으로 정리</button><button id="btnReload" title="파일 다시 읽기">새로고침</button>
+    <button id="btnChange" title="다른 폴더 연결">폴더 변경</button>
+  </div>
+</header>
+<main id="main">
+  <div class="col" id="col1"></div>
+  <div class="gutter" data-g="1" title="드래그해서 폭 조절 · 더블클릭하면 원래대로"></div>
+  <div class="col" id="col2"></div>
+  <div class="gutter" data-g="2" title="드래그해서 폭 조절 · 더블클릭하면 원래대로"></div>
+  <div class="col" id="col3"></div>
+</main>
+<div id="memoView" hidden>
+  <div class="memobar"><input id="memoSearch" placeholder="이름 · 내용 · #태그 검색" autocomplete="off"><button id="memoDirBtn" title="메모가 저장되는 폴더 바꾸기">📁 메모 폴더</button><button class="primary" id="memoNew">+ 새 메모</button><button id="memoReload" title="목록 다시 읽기">새로고침</button></div>
+  <div class="memoinfo" id="memoInfo"></div>
+  <div id="memoList"></div>
+</div>
+<div id="memoMenu" class="ctxmenu" hidden></div>
+<dialog id="memoDirDlg">
+  <h3>메모 폴더 설정</h3>
+  <label class="mdl">볼트의 폴더에서 고르기</label>
+  <select id="mdSel" style="width:100%"></select>
+  <label class="mdl">또는 새 폴더 경로 입력 (예: 1. 메모/업무)</label>
+  <input id="mdNew" style="width:100%" autocomplete="off" placeholder="비워두면 위에서 고른 폴더를 씁니다">
+  <div class="note">하위 폴더의 메모도 함께 보입니다. 설정은 볼트의 0-0-7 반복/앱 설정.md에 저장돼서 모든 기기에 똑같이 적용됩니다. 기존 메모 파일은 옮기지 않습니다.</div>
+  <div class="row"><div class="spacer" style="flex:1"></div><button id="mdCancel">취소</button><button class="primary" id="mdSave">저장</button></div>
+</dialog>
+<div id="mealView" hidden></div>
+<div id="pdfView" hidden>
+  <aside class="pdfside">
+    <div class="pdfh"><button class="fold" id="pdfFold" title="PDF 목록 접기/펴기"><span class="tri">▾</span> PDF</button><span id="pdfCnt" class="cnt"></span><div class="spacer" style="flex:1"></div><button id="pdfReload" title="목록 다시 읽기">새로고침</button></div>
+    <input id="pdfSearch" placeholder="PDF · HTML 이름 검색" autocomplete="off">
+    <div id="pdfList"></div>
+    <div class="htmlsec">
+      <div class="pdfh"><button class="fold" id="htmlFold" title="HTML 목록 접기/펴기"><span class="tri">▾</span> HTML</button><span id="htmlCnt" class="cnt"></span><div class="spacer" style="flex:1"></div><button id="htmlAddBtn">+ 추가</button></div>
+      <div id="htmlAdd" hidden>
+        <input id="htmlName" placeholder="표시 이름 (비우면 파일 이름)" autocomplete="off">
+        <input id="htmlPath" placeholder="경로 붙여넣기: /Users/…/파일.html" autocomplete="off">
+        <div class="note">Finder에서 파일을 고르고 ⌥⌘C 를 누르면 경로가 복사됩니다. 볼트 안 파일은 볼트 기준 경로(예: 폴더/파일.html)도 됩니다.</div>
+        <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><button id="htmlCancel">취소</button><button class="primary" id="htmlSave">저장</button></div>
+      </div>
+      <div id="htmlList"></div>
+    </div>
+  </aside>
+  <section class="pdfmain">
+    <div class="pdfbar"><button id="sideToggle" title="왼쪽 목록 숨기기/보이기">◀ 목록 숨기기</button><b id="pdfName"></b><div class="spacer" style="flex:1"></div><button id="pdfNewTab" hidden>새 탭에서 열기</button></div>
+    <div id="pdfFrameWrap"><div class="empty" style="padding:20px">왼쪽 목록에서 PDF를 고르세요.</div></div>
+  </section>
+</div>
+<div id="tip"></div>
+<dialog id="mealDlg">
+  <h3 id="mdTitle">특별</h3>
+  <input id="mdName" placeholder="제목 (예: GOTBAG 도시락, 바이어 점심)" style="width:100%">
+  <div id="mdList" class="mdlist"></div>
+  <textarea id="mdMemo" placeholder="메뉴 / 메모 (여러 줄 가능)&#10;예) 비빔밥, 잡채&#10;채식 2인분" style="width:100%;min-height:90px;margin-top:8px"></textarea>
+  <div class="row">
+    <button class="danger" id="mdDelete">삭제</button>
+    <div style="flex:1"></div>
+    <button onclick="document.getElementById('mealDlg').close()">취소</button>
+    <button class="primary" id="mdSave">저장</button>
+  </div>
+</dialog>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dlgTitle">편집</h3>
+  <textarea id="dlgText" spellcheck="false"></textarea>
+  <div class="note">Tab 키로 들여쓰기(하위 항목)를 넣을 수 있습니다. 내용을 모두 지우고 저장하면 삭제됩니다.</div>
+  <div class="row">
+    <button class="danger" id="dlgDelete">삭제</button>
+    <div class="spacer" style="flex:1"></div>
+    <button id="dlgCancel">취소</button>
+    <button class="primary" id="dlgSave">저장 (⌘↵)</button>
+  </div>
+</dialog>
+<div id="toast"></div>
+<dialog id="pageDlg" class="pagedlg">
+  <div class="pgh">
+    <button id="pgBack" title="이전 페이지">←</button>
+    <div><h3 id="pgTitle"></h3><div id="pgPath" class="note"></div></div>
+    <div style="flex:1"></div>
+    <button id="pgEdit">전체 편집</button>
+    <button id="pgNew">+ 새 페이지</button>
+    <a id="pgObs" href="#">옵시디언</a>
+    <button id="pgClose">닫기</button>
+  </div>
+  <div id="pgBody"></div>
+</dialog>
+<dialog id="newPgDlg">
+  <h3>새 페이지</h3>
+  <label>제목 (파일 이름)</label>
+  <input id="npTitle" autocomplete="off">
+  <label>저장 위치 (볼트 폴더)</label>
+  <select id="npDir"></select>
+  <label>첫 내용 (선택)</label>
+  <textarea id="npBody" spellcheck="false"></textarea>
+  <div class="note" id="npNote"></div>
+  <div class="row">
+    <div class="spacer" style="flex:1"></div>
+    <button id="npCancel">취소</button>
+    <button class="primary" id="npSave">만들기</button>
+  </div>
+</dialog>
+
+<script>
+/* 본 스크립트가 아예 실행되지 못했을 때도 빈 화면 대신 안내를 보이기 위한 안전장치 */
+setTimeout(function(){ if (!window.__appScriptOk){ var m = document.getElementById("bootMsg"); if (m) m.textContent = "앱 스크립트를 실행하지 못했습니다. Chrome으로 열었는지 확인하고, 이 화면을 캡처해서 보내 주세요."; } }, 6000);
+</script>
+<script>
+"use strict";
+window.__appScriptOk = true;
+/* 옵시디언 플러그인 안(iframe)에서 열리면 플러그인이 볼트 접근 객체를 넘겨준다 */
+const HOST = (() => { try{ return (window.parent !== window && window.parent.__worklogHost) || null; }catch{ return null; } })();
+if (HOST) document.documentElement.classList.add(HOST.web ? "in-web" : "in-obsidian");
+/* 아이패드·아이폰(옵시디언 모바일)에서는 가로·세로 상관없이 항상 1열 */
+if (HOST && HOST.isMobile) document.documentElement.classList.add("onecol");
+function openInObsidian(target){ if (HOST) HOST.openLink(target); else location.href = obsLink(target); }
+if (HOST) document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest('a[href^="obsidian://"]');
+  if (!a || a.classList.contains("wl")) return;
+  e.preventDefault();
+  try{ const u = new URL(a.getAttribute("href")); HOST.openLink(u.searchParams.get("file") || ""); }catch{}
+}, true);
+/* ========= 설정 ========= */
+/* 기준 파일: 이 노트 안의 ![[...]] 임베드 순서대로 화면을 구성한다 */
+/* 기준 노트 폴더: 새 구조 "0. 메인" → 없으면 예전 구조 "0-0. 업무일지" */
+const MAIN_DIRS = ["0. 메인", "0-0. 업무일지"];
+let MAIN_DIR = MAIN_DIRS[1];
+let NEW_LAYOUT = false;
+/* 데이터 파일의 기본 위치 (기준 폴더 기준). 파일은 기준 폴더 안 어디에 있든 이름으로 찾고, 새로 만들 때만 이 위치를 쓴다. */
+function subFor(kind){
+  const N = { cal: ["달력"], meal: ["식수인원"], data: ["자료"], set: ["설정"], comp: ["업무일지 구성품"] };
+  const O = { cal: ["0-0-7 반복"], meal: ["0-0-7 반복", "식수인원"], data: ["0-0-7 반복"], set: ["0-0-7 반복"], comp: ["업무일지 구성품"] };
+  return (NEW_LAYOUT ? N : O)[kind];
+}
+const mainPrefix = () => rootPrefix || MAIN_DIR + "/";
+async function dirFor(kind, create){
+  let d = mainDir;
+  for (const p of subFor(kind)){ if (create) d = await d.getDirectoryHandle(p, { create: true }); else { d = await tryGetDir(d, [p]); if (!d) return null; } }
+  return d;
+}
+async function findDataFile(name, kind){
+  const d = await dirFor(kind, false);
+  if (d && await hasFile(d, name)) return { dir: d, name, path: mainPrefix() + subFor(kind).join("/") + "/" + name };
+  return await searchFile(mainDir, name, mainPrefix(), 0);
+}
+/* 기준 폴더 안에서 이름으로 하위 폴더 찾기 (얕은 곳부터) */
+async function findSubDir(base, name, depth = 3){
+  let level = [[base, ""]];
+  for (let k = 0; k <= depth && level.length; k++){
+    const next = [];
+    for (const [d, p] of level){
+      for await (const [n, h] of d.entries()){
+        if (h.kind !== "directory" || n.startsWith(".") || n === "Old") continue;
+        if (n.normalize("NFC").toLowerCase() === name.toLowerCase()) return { dir: h, path: p + n };
+        next.push([h, p + n + "/"]);
+      }
+    }
+    level = next;
+  }
+  return null;
+}
+const MAIN_NAME = "- 0 업무일지.md";
+/* 임베드 파일 이름 → 화면 종류 (그 외 임베드는 일반 메모 카드로 표시) */
+const TYPE_BY_NAME = { "일정 목록": "sched", "To-Do": "todo", "협업": "collab", "구상중": "idea", "완료 목록": "done", "Siri": "siri" };
+/* Siri 받은 메모: 아이폰 단축어가 미리알림 내용을 이 파일 끝에 한 줄씩 붙인다 ("YYYY-MM-DD HH:mm 내용").
+   기준 노트에 임베드하지 않아도 To-Do 바로 아래에 표시한다. */
+const SIRI_NAME = "Siri";
+const SIRI_DIR = "업무일지 구성품";
+/* 생일 목록: 한 줄에 한 명, "MM-DD 이름" 또는 "MM-DD 이름 (YYYY)" · 월-일 순으로 정렬해 저장 */
+const BDAY_DIR = "0-0-7 반복";
+const BDAY_NAME = "생일 목록.md";
+const BACKUP_DIR = ".업무일지-백업";
+const BACKUP_KEEP_DAYS = 30;
+const WD = ["일","월","화","수","목","금","토"];
+
+/* ========= 상태 ========= */
+let rootHandle = null;      // 사용자가 고른 폴더 (볼트 루트)
+let mainDir = null;         // "0-0. 업무일지" 폴더
+let vaultName = "IOS";
+let rootPrefix = "";        // 볼트 기준, 고른 폴더의 경로
+const files = {};           // key -> {dir, name, path}
+let panels = [];            // 기준 노트의 임베드 순서: {key, type, title}
+const data = {};            // key -> {text, lines, eol, missing}
+const persons = {};         // 협업 링크 노트: name -> key
+let queue = Promise.resolve();
+let compDir = null;         // (호환용) 연결 여부 표시
+
+/* ========= 날짜 유틸 ========= */
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const todayDate = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const dayDiff = (a,b) => Math.round((a - b) / 86400000);
+const wd = d => WD[d.getDay()];
+
+/* ========= IndexedDB (폴더 핸들 기억) ========= */
+function idb(){ return new Promise((res,rej)=>{ const r = indexedDB.open("worklog-app",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function kvGet(k){ try{ const db = await idb(); return await new Promise((res)=>{ const t=db.transaction("kv").objectStore("kv").get(k); t.onsuccess=()=>res(t.result); t.onerror=()=>res(undefined); }); }catch{ return undefined; } }
+async function kvSet(k,v){ try{ const db = await idb(); await new Promise((res)=>{ const t=db.transaction("kv","readwrite"); t.objectStore("kv").put(v,k); t.oncomplete=res; t.onerror=res; }); }catch{} }
+
+/* ========= 파일 접근 ========= */
+async function tryGetDir(base, parts){
+  let d = base;
+  for (const p of parts){ try{ d = await d.getDirectoryHandle(p); }catch{ return null; } }
+  return d;
+}
+async function hasFile(dir, name){ try{ await dir.getFileHandle(name); return true; }catch{ return false; } }
+
+async function resolveMain(root){
+  // 1) 볼트 루트를 골랐을 때: "0. 메인" 먼저, 없으면 "0-0. 업무일지"
+  for (const md of MAIN_DIRS){
+    const d = await tryGetDir(root, [md]);
+    if (d && await hasFile(d, MAIN_NAME)){ vaultName = root.name; rootPrefix = ""; MAIN_DIR = md; NEW_LAYOUT = md === MAIN_DIRS[0]; return d; }
+  }
+  // 2) 기준 노트가 든 폴더를 직접 골랐을 때
+  if (await hasFile(root, MAIN_NAME)){ vaultName = "IOS"; rootPrefix = root.name + "/"; MAIN_DIR = root.name; NEW_LAYOUT = root.name.normalize("NFC") === MAIN_DIRS[0]; return root; }
+  return null;
+}
+
+/* 옵시디언 링크 대상 → 파일 찾기. 경로가 있으면 볼트 기준, 이름만 있으면 업무일지 폴더 아래에서 검색 */
+const resolveCache = new Map();
+async function resolveLink(target, from){
+  target = cleanTarget(target);
+  if (!target) return null;
+  const ck = target + "|" + (from || "");
+  if (resolveCache.has(ck)) return resolveCache.get(ck);
+  let found = null;
+  if (target.includes("/")){
+    let parts = target.split("/");
+    if (rootPrefix && parts[0] + "/" === rootPrefix) parts = parts.slice(1);
+    const d = await tryGetDir(rootHandle, parts.slice(0, -1));
+    const name = parts[parts.length - 1] + ".md";
+    if (d && await hasFile(d, name)) found = { dir: d, name, path: rootPrefix + parts.join("/") + ".md" };
+  }
+  if (!found && from) found = await findInIndex(target, from);
+  if (!found) found = await searchFile(mainDir, target.split("/").pop() + ".md", rootPrefix ? "" : MAIN_DIR + "/", 0);
+  if (!found) found = await findInIndex(target, from);
+  resolveCache.set(ck, found);
+  return found;
+}
+async function searchFile(dir, name, prefix, depth){
+  if (await hasFile(dir, name)) return { dir, name, path: (rootPrefix || "") + prefix + name };
+  if (depth >= 4) return null;
+  const subs = [];
+  for await (const [n, h] of dir.entries()) if (h.kind === "directory" && !n.startsWith(".") && n !== "Old") subs.push([n, h]);
+  subs.sort((a, b) => a[0].localeCompare(b[0]));
+  for (const [n, h] of subs){ const r = await searchFile(h, name, prefix + n + "/", depth + 1); if (r) return r; }
+  return null;
+}
+
+function fileSpec(key){ return files[key] || null; }
+async function fileHandle(key, create=false){
+  const s = fileSpec(key);
+  if (!s) throw new Error("파일을 찾지 못함: " + key);
+  return s.dir.getFileHandle(s.name, { create });
+}
+async function readText(key){
+  const fh = await fileHandle(key);
+  const f = await fh.getFile();
+  return await f.text();
+}
+
+function splitLines(text){
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  return { lines: text.split(/\r?\n/), eol };
+}
+
+async function backupOnce(key, originalText){
+  if (!rootHandle) return;
+  const today = ymd(new Date());
+  const mark = `bk:${today}:${key}`;
+  if (sessionStorage.getItem(mark)) return;
+  try{
+    const b = await rootHandle.getDirectoryHandle(BACKUP_DIR, { create: true });
+    const day = await b.getDirectoryHandle(today, { create: true });
+    const name = fileSpec(key).path.replace(/\//g, "_");
+    if (!(await hasFile(day, name))){
+      const w = await (await day.getFileHandle(name, { create: true })).createWritable();
+      await w.write(originalText); await w.close();
+    }
+    sessionStorage.setItem(mark, "1");
+    pruneBackups(b);
+  }catch(e){ console.warn("백업 실패", e); }
+}
+let pruned = false;
+async function pruneBackups(b){
+  if (pruned) return; pruned = true;
+  const limit = new Date(); limit.setDate(limit.getDate() - BACKUP_KEEP_DAYS);
+  try{
+    for await (const [name, h] of b.entries()){
+      if (h.kind === "directory" && /^\d{4}-\d{2}-\d{2}$/.test(name) && parseYmd(name) < limit){
+        await b.removeEntry(name, { recursive: true });
+      }
+    }
+  }catch(e){ console.warn(e); }
+}
+
+async function writeText(key, text, originalText){
+  await backupOnce(key, originalText);
+  const fh = await fileHandle(key);
+  const w = await fh.createWritable();
+  await w.write(text);
+  await w.close();
+}
+
+/* 변경은 항상 "디스크의 최신 내용"을 다시 읽은 뒤 적용한다.
+   fn(lines, ctx)가 false를 돌려주면 대상이 바뀐 것이므로 중단하고 다시 읽는다. */
+let mutating = 0;
+function mutate(key, fn){
+  if (!files[key]){ toast("업무일지에서 이 파일을 찾지 못했습니다"); return Promise.resolve(false); }
+  mutating++;
+  return mutate0(key, fn).finally(() => { mutating--; });
+}
+function mutate0(key, fn){
+  const job = queue.then(async () => {
+    setStatus("저장 중…");
+    const text = await readText(key);
+    const { lines, eol } = splitLines(text);
+    const r = fn(lines, { eol });
+    if (r === false){
+      toast("파일이 다른 곳에서 바뀌어 다시 읽었습니다. 한 번 더 시도해 주세요.");
+      return false;
+    }
+    const out = lines.join(eol);
+    if (out !== text) await writeText(key, out, text);
+    return true;
+  });
+  queue = job.catch(()=>{});
+  return job.then(async r => { await loadAll(); setStatus("저장됨 " + timeNow()); return r; })
+            .catch(async e => { console.error(e); setStatus("저장 실패: " + e.message, true); await loadAll(); return false; });
+}
+const timeNow = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+/* ========= 파싱 ========= */
+const isIndented = l => /^[\t ]/.test(l) && l.trim() !== "";
+const isRule = l => l.trim() === "---";
+const isHeading = l => /^#{1,6}\s/.test(l);
+const isBlank = l => l.trim() === "";
+
+function fmEnd(lines){
+  if (lines[0] !== "---") return 0;
+  for (let i = 1; i < lines.length; i++) if (lines[i] === "---") return i + 1;
+  return 0;
+}
+function lastRule(lines){
+  const s = fmEnd(lines);
+  for (let i = lines.length - 1; i >= s; i--) if (isRule(lines[i])) return i;
+  return -1;
+}
+/* 한 줄 + 바로 아래 들여쓴 줄들 = 항목 하나 */
+function lineBlocks(lines, start, end){
+  const out = [];
+  let i = start;
+  while (i < end){
+    const l = lines[i];
+    if (isBlank(l) || isRule(l) || isHeading(l) || isIndented(l)){ i++; continue; }
+    let j = i + 1;
+    while (j < end && isIndented(lines[j])) j++;
+    out.push(mkBlock(lines, i, j));
+    i = j;
+  }
+  return out;
+}
+/* 빈 줄로 나뉜 덩어리 = 카드 하나 (구상중) */
+function paraBlocks(lines, start, end){
+  const out = [];
+  let i = start;
+  while (i < end){
+    const l = lines[i];
+    if (isBlank(l) || isRule(l)){ i++; continue; }
+    if (isHeading(l)){ out.push({ heading: l.replace(/^#+\s*/, ""), start: i, end: i + 1 }); i++; continue; }
+    let j = i + 1;
+    while (j < end && !isBlank(lines[j]) && !isRule(lines[j]) && !isHeading(lines[j])) j++;
+    out.push(mkBlock(lines, i, j));
+    i = j;
+  }
+  return out;
+}
+function mkBlock(lines, s, e){
+  const raw = lines.slice(s, e);
+  return { start: s, end: e, raw: raw.join("\n"), head: raw[0], rest: raw.slice(1) };
+}
+/* 블록을 내용으로 다시 찾기 (디스크 최신본 기준) */
+function findRaw(lines, raw){
+  const want = raw.split("\n");
+  for (let i = 0; i <= lines.length - want.length; i++){
+    let ok = true;
+    for (let k = 0; k < want.length; k++) if (lines[i + k] !== want[k]){ ok = false; break; }
+    if (ok) return i;
+  }
+  return -1;
+}
+function replaceRaw(lines, raw, newText, tidyBlank){
+  const i = findRaw(lines, raw);
+  if (i < 0) return false;
+  const n = raw.split("\n").length;
+  const repl = newText === "" ? [] : newText.split("\n");
+  lines.splice(i, n, ...repl);
+  if (!repl.length && tidyBlank){
+    // 카드 삭제 후 빈 줄이 두 번 겹치면 하나 정리
+    if (i > 0 && i < lines.length && isBlank(lines[i - 1]) && isBlank(lines[i])) lines.splice(i, 1);
+  }
+  return true;
+}
+/* [start,end) 구간의 마지막 내용 줄 바로 뒤에 삽입 */
+function insertAfterContent(lines, start, end, newLines){
+  let at = start;
+  for (let i = end - 1; i >= start; i--){ if (!isBlank(lines[i])){ at = i + 1; break; } }
+  lines.splice(at, 0, ...newLines);
+}
+function bodyEnd(lines){ const r = lastRule(lines); return r >= 0 ? r : lines.length; }
+
+const SCHED_RE = /^(\d{4})-(\d{2})-(\d{2})\s*\((.)\)\s*(.*)$/;
+const DONE_RE = /^##\s+(\d{4}-\d{2}-\d{2})/;
+
+function parseSched(lines){
+  const s = fmEnd(lines);
+  return lineBlocks(lines, s, lines.length).map(b => {
+    const m = b.head.match(SCHED_RE);
+    if (!m) return { ...b, date: null, text: b.head };
+    return { ...b, date: `${m[1]}-${m[2]}-${m[3]}`, text: m[5] };
+  });
+}
+function parseDone(lines){
+  const s = fmEnd(lines);
+  const days = [];
+  let cur = null;
+  for (let i = s; i < lines.length; i++){
+    const m = lines[i].match(DONE_RE);
+    if (m){ cur && (cur.end = i); cur = { date: m[1], title: lines[i].replace(/^##\s+/, ""), hStart: i, end: lines.length }; days.push(cur); }
+  }
+  for (const d of days) d.items = lineBlocks(lines, d.hStart + 1, d.end);
+  return days;
+}
+function parseCollab(lines){
+  const s = fmEnd(lines), e = bodyEnd(lines);
+  const links = [], sections = [];
+  let cur = null;
+  for (let i = s; i < e; i++){
+    const l = lines[i];
+    const lm = l.match(/^\[\[([^\]|#]+)(?:\|[^\]]*)?\]\]\s*$/);
+    if (/^##\s+/.test(l)){ cur && (cur.end = i); cur = { name: l.replace(/^##\s+/, "").trim(), hStart: i, end: e }; sections.push(cur); }
+    else if (lm && !cur) links.push(lm[1].trim());
+  }
+  for (const sc of sections) sc.items = lineBlocks(lines, sc.hStart + 1, sc.end);
+  return { links, sections };
+}
+
+/* ========= 읽기 ========= */
+async function loadKey(key){
+  if (!files[key]){ data[key] = { text: "", lines: [], eol: "\n", missing: true }; return; }
+  try{
+    const text = await readText(key);
+    data[key] = { text, ...splitLines(text), missing: false };
+  }catch{ data[key] = { text: "", lines: [], eol: "\n", missing: true }; }
+}
+const EMBED_RE = /!\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g;
+async function loadAll(){
+  resolveCache.clear();
+  for (const k of Object.keys(files)) delete files[k];
+  for (const k of Object.keys(data)) delete data[k];
+  // 1) 기준 노트 "- 0 업무일지.md"의 임베드 순서 읽기
+  const main = await (await (await mainDir.getFileHandle(MAIN_NAME)).getFile()).text();
+  const seen = new Set(), list = [];
+  for (const m of main.matchAll(EMBED_RE)){
+    const target = m[1].trim();
+    const base = target.split("/").pop();
+    const title = (m[2] || base).trim();
+    let type = TYPE_BY_NAME[base] || "note";
+    let key = type;
+    if (type === "note" || seen.has(key)){ type = "note"; key = "n" + list.length; }
+    seen.add(key);
+    const f = await resolveLink(target);
+    if (f) files[key] = f;
+    list.push({ key, type, title, target });
+  }
+  if (!list.some(p => p.type === "siri")){
+    const f = await resolveLink(SIRI_NAME);
+    if (f && /^siri\.md$/i.test(f.name)) files.siri = f;
+    const at = list.findIndex(p => p.type === "todo");
+    list.splice(at >= 0 ? at + 1 : 0, 0, { key: "siri", type: "siri", title: "Siri", target: SIRI_NAME, virtual: true });
+  }
+  panels = list;
+  for (const [k, f] of Object.entries(pageSpecs)) files[k] = f;
+  await Promise.all(panels.map(p => loadKey(p.key)));
+  if (pageKey && pageOpen()) await loadKey(pageKey);
+  // 생일 목록
+  {
+    const f = await findDataFile(BDAY_NAME, "cal");
+    if (f) files.birth = f;
+    await loadKey("birth");
+  }
+  // 휴일 목록 · 개인 일정 (생일 목록과 같은 폴더)
+  for (const [key, cfg] of Object.entries(DLISTS)){
+    const f = await findDataFile(cfg.name, "cal");
+    if (f) files[key] = f;
+    await loadKey(key);
+  }
+  // 2) 협업 링크 노트
+  for (const k of Object.keys(persons)) delete persons[k];
+  if (data.collab && !data.collab.missing){
+    const { links } = parseCollab(data.collab.lines);
+    for (const name of links){
+      const f = await resolveLink(name);
+      if (!f) continue;
+      const key = "p:" + name;
+      files[key] = f; persons[name] = key;
+      await loadKey(key);
+    }
+  }
+  render();
+  await loadMeals();
+}
+
+/* ========= 렌더링 ========= */
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+function obsLink(target){
+  return `obsidian://open?vault=${encodeURIComponent(vaultName)}&file=${encodeURIComponent(target)}`;
+}
+/* 옵시디언 태그: #태그 (숫자만으로 된 것은 제외, 공백·문장부호 앞에서 끝남) */
+const TAG_RE = /(^|[\s(])#([^\s#!@$%^&*()=+\[\]{};:'",.<>?\\|`~]*[^\s#!@$%^&*()=+\[\]{};:'",.<>?\\|`~\d/][^\s#!@$%^&*()=+\[\]{};:'",.<>?\\|`~]*)/g;
+function inline(s){
+  let h = esc(s);
+  h = h.replace(/!\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, t, a) => `<span class="emb" data-emb="${t.trim()}">📎 ${a || t}</span>`);
+  h = h.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, t, a) => `<a class="wl" data-link="${t.trim()}" href="${obsLink(t.trim())}" title="클릭: 앱에서 열기 · ⌘클릭: 옵시디언에서 열기">${a || t}</a>`);
+  h = h.replace(/==([^=]+)==/g, "<mark>$1</mark>");
+  h = h.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  h = h.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (_, p, u) => `${p}<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  h = h.replace(TAG_RE, (_, p, tg) => `${p}<a class="tag" data-tag="${tg}" href="#">#${tg}</a>`);
+  return h;
+}
+function childrenHtml(rest){
+  return rest.map(l => {
+    const m = l.match(/^([\t ]*)/)[1];
+    const depth = (m.match(/\t/g) || []).length + Math.floor((m.match(/ /g) || []).length / 4);
+    return `<div class="child" style="padding-left:${Math.max(depth,1) * 14}px">${inline(l.trim())}</div>`;
+  }).join("");
+}
+function missingHtml(key){ const p = panels.find(x => x.key === key); return `<div class="warnbox">${esc(p ? p.target : key)} 파일을 찾지 못했습니다.</div>`; }
+function titleOf(key){ const p = panels.find(x => x.key === key); return p ? p.title : key; }
+
+/* 액션 레지스트리: 렌더링 때 id를 매겨 버튼과 연결 */
+let actions = {}, actSeq = 0;
+const act = fn => { const id = "a" + (++actSeq); actions[id] = fn; return id; };
+function btn(label, fn, cls=""){ return `<button class="${cls}" data-act="${act(fn)}">${label}</button>`; }
+
+function render(){
+  actions = {}; actSeq = 0;
+  const t = todayDate();
+  document.getElementById("today").textContent = `${ymd(t)} (${wd(t)})`;
+  const cols = ["col1","col2","col3"].map(id => document.getElementById(id));
+  cols.forEach(c => c.innerHTML = "");
+  if (!panels.length) cols[1].innerHTML = `<section class="panel"><div class="warnbox">"${esc(MAIN_NAME)}"에서 ![[파일명]] 임베드를 찾지 못했습니다.</div></section>`;
+  document.getElementById("next").innerHTML = "";
+  for (const p of panels){
+    const sec = document.createElement("section");
+    sec.className = "panel"; sec.id = "p-" + p.key;
+    (p.type === "sched" ? cols[0] : p.type === "done" ? cols[2] : cols[1]).appendChild(sec);
+    if (p.type === "sched"){
+      renderSched(t);
+      const cal = document.createElement("section");
+      cal.className = "panel"; cal.id = "p-cal";
+      cols[0].appendChild(cal);
+      renderCal(t);
+      const bd = document.createElement("section");
+      bd.className = "panel"; bd.id = "p-bday";
+      cols[0].appendChild(bd);
+      renderBday();
+      for (const key of Object.keys(DLISTS)){
+        const sec2 = document.createElement("section");
+        sec2.className = "panel"; sec2.id = "p-" + key;
+        cols[0].appendChild(sec2);
+        renderDList(key);
+      }
+    }
+    else if (p.type === "todo") renderTodo();
+    else if (p.type === "siri") renderSiri();
+    else if (p.type === "collab") renderCollab();
+    else if (p.type === "idea") renderIdea();
+    else if (p.type === "done") renderDone(t);
+    else renderNote(p);
+  }
+  if (pageKey && pageOpen() && pageMode === "view") renderPage();
+}
+function renderNote(p){
+  const el = document.getElementById("p-" + p.key);
+  const d = data[p.key];
+  let h = `<div class="ph"><h2>${files[p.key] ? `<a class="wl" data-link="${esc(files[p.key].path.replace(/\.md$/,""))}" href="#">${esc(p.title)}</a>` : esc(p.title)}</h2><div class="spacer"></div>${files[p.key] ? btn("+ 새 페이지", () => openNewPage({ linkInto: p.key })) + `<a href="${obsLink(files[p.key].path.replace(/\.md$/,""))}">옵시디언</a>` : ""}</div>`;
+  if (d.missing){ el.innerHTML = h + missingHtml(p.key); return; }
+  el.dataset.from = files[p.key].path;
+  const blocks = paraBlocks(d.lines, fmEnd(d.lines), contentEnd(d.lines));
+  for (const b of blocks){
+    if (b.heading !== undefined){ h += `<div class="group">${inline(b.heading)}</div>`; continue; }
+    h += `<div class="card"><div class="head">${inline(b.head)}</div>${childrenHtml(b.rest)}
+      <div class="acts">${btn("편집", () => editBlock(p.key, b.raw, p.title + " 편집", null, true))}${btn("삭제", () => delBlock(p.key, b.raw, true), "danger")}</div></div>`;
+  }
+  if (!blocks.length) h += `<div class="empty">내용이 없습니다.</div>`;
+  h += addRow(p.title + "에 추가", v => mutate(p.key, lines => insertAfterContent(lines, fmEnd(lines), contentEnd(lines), ["", ...v.split("\n")])));
+  el.innerHTML = h;
+}
+
+function renderSched(t){
+  const el = document.getElementById("p-sched");
+  const d = data.sched;
+  let h = `<div class="ph"><h2>${esc(titleOf("sched"))}</h2><span class="cnt"></span><div class="spacer"></div>${btn("+ 추가", () => openAddSched())}</div>`;
+  if (d.missing){ el.innerHTML = h + missingHtml("sched"); return; }
+  const items = parseSched(d.lines);
+  const dated = items.filter(i => i.date).map((it, idx) => ({ ...it, idx })).sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.idx - b.idx);
+  const other = items.filter(i => !i.date);
+  const upcoming = dated.filter(i => parseYmd(i.date) >= t);
+  const nx = upcoming[0];
+  document.getElementById("next").innerHTML = nx ? `다음 일정 <span class="dd ${ddCls(parseYmd(nx.date), t)}">${ddLabel(parseYmd(nx.date), t)}</span><b>${inline(nx.text || "")}</b>` : "";
+  h += dated.map(it => evHtml(it, t, parseYmd(it.date) < t)).join("");
+  if (other.length){
+    h += `<div class="group">날짜 형식이 아닌 줄</div>` + other.map(it => itemHtml(it, () => editBlock("sched", it.raw, "일정 편집"))).join("");
+  }
+  if (!dated.length && !other.length) h += `<div class="empty">예정된 일정이 없습니다.</div>`;
+  el.innerHTML = h;
+  el.querySelector(".cnt").textContent = upcoming.length ? `${upcoming.length}건 예정` : "";
+}
+/* ========= 생일 ========= */
+const BDAY_RE = /^(\d{2})-(\d{2})\s+(.+?)(?:\s+\((\d{4})\))?\s*$/;
+let bdayOpen = false;
+let bdayByMD = {};
+function parseBday(lines){
+  const out = [];
+  for (let i = fmEnd(lines); i < lines.length; i++){
+    const m = lines[i].match(BDAY_RE);
+    if (m) out.push({ i, raw: lines[i], md: m[1] + "-" + m[2], mm: +m[1], dd: +m[2], name: m[3], year: m[4] || "" });
+  }
+  return out;
+}
+function indexBday(){
+  bdayByMD = {};
+  if (data.birth && !data.birth.missing) for (const b of parseBday(data.birth.lines)) (bdayByMD[b.md] = bdayByMD[b.md] || []).push(b);
+}
+function bdaysOn(d){
+  const md = pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  let list = bdayByMD[md] || [];
+  // 2/29 생일은 윤년이 아니면 2/28에 표시
+  if (md === "02-28" && new Date(d.getFullYear(), 1, 29).getMonth() !== 1) list = list.concat(bdayByMD["02-29"] || []);
+  return list;
+}
+function bdayLine(md, name, year){ return `${md} ${name.trim()}${year ? ` (${year})` : ""}`; }
+/* 날짜 입력: 12/30, 12-30, 12.30, 12월 30일, 1990-12-30, 1990/12/30, 19901230 */
+function parseBdayDate(s){
+  s = s.trim();
+  let m, y = "", mm, dd;
+  if ((m = s.match(/^(\d{4})[-/.\s]?(\d{1,2})[-/.\s]?(\d{1,2})$/)) || (m = s.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일?$/))){ y = m[1]; mm = +m[2]; dd = +m[3]; }
+  else if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})$/)) || (m = s.match(/^(\d{1,2})월\s*(\d{1,2})일?$/))){ mm = +m[1]; dd = +m[2]; }
+  else return null;
+  const maxD = [31,29,31,30,31,30,31,31,30,31,30,31][mm - 1];
+  if (!maxD || dd < 1 || dd > maxD) return null;
+  return { md: pad(mm) + "-" + pad(dd), year: y };
+}
+/* 생일 줄들을 같은 자리 안에서 월-일 순으로 정렬 (다른 줄은 건드리지 않음) */
+function sortBday(lines){
+  const list = parseBday(lines);
+  const sorted = list.map(b => b.raw).sort((a, b) => a.slice(0, 5) < b.slice(0, 5) ? -1 : a.slice(0, 5) > b.slice(0, 5) ? 1 : 0);
+  list.forEach((b, k) => { lines[b.i] = sorted[k]; });
+}
+function insertBday(lines, line){
+  const list = parseBday(lines);
+  const md = line.slice(0, 5);
+  const after = list.find(b => b.md > md);
+  if (after){ lines.splice(after.i, 0, line); return; }
+  if (list.length){ lines.splice(list[list.length - 1].i + 1, 0, line); return; }
+  insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), [line]);
+}
+function renderBday(){
+  const el = document.getElementById("p-bday");
+  const d = data.birth;
+  const list = d && !d.missing ? parseBday(d.lines).slice().sort((a, b) => a.md < b.md ? -1 : a.md > b.md ? 1 : 0) : [];
+  let h = `<details class="bday" ${bdayOpen ? "open" : ""}><summary class="ph"><h2>생일 목록</h2><span class="cnt">${list.length ? list.length + "명" : ""}</span></summary>`;
+  if (!d || d.missing){ h += `<div class="warnbox">${esc(MAIN_DIR + "/" + subFor("cal").join("/") + "/" + BDAY_NAME)} 파일을 찾지 못했습니다.</div></details>`; el.innerHTML = h; return; }
+  h += list.map(b => `<div class="item"><div class="bdate">${b.mm}/${b.dd}</div><div class="body">${esc(b.name)}</div>
+      <div class="acts">${btn("편집", () => editBday(b))}${btn("삭제", () => delBlock("birth", b.raw), "danger")}</div></div>`).join("") || `<div class="empty">등록된 생일이 없습니다.</div>`;
+  const id = act(() => submitBday());
+  h += `<div class="bdrow"><input class="bdd" id="bdDate" placeholder="12/30 또는 1990-12-30" autocomplete="off"><input class="bdn" id="bdName" placeholder="이름" autocomplete="off"><button data-act="${id}">추가</button></div>`;
+  h += `</details>`;
+  el.innerHTML = h;
+  el.querySelector("details").addEventListener("toggle", e => { bdayOpen = e.target.open; });
+  for (const inp of el.querySelectorAll(".bdrow input")) inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); submitBday(); } });
+}
+async function submitBday(){
+  const di = document.getElementById("bdDate"), ni = document.getElementById("bdName");
+  const p = parseBdayDate(di.value), name = ni.value.trim();
+  if (!p){ toast("날짜를 읽지 못했습니다. 예: 12/30, 1990-12-30"); di.focus(); return; }
+  if (!name){ toast("이름을 입력해 주세요"); ni.focus(); return; }
+  await mutate("birth", lines => insertBday(lines, bdayLine(p.md, name, p.year)));
+}
+function editBday(b){
+  const text = (b.year ? b.year + "-" : "") + b.md + " " + b.name;
+  openDialog("생일 편집 — 날짜 이름 (예: 1990-12-30 홍길동, 12-30 홍길동)", text, async (val) => {
+    const v = val.trim();
+    if (!v) return delBlock("birth", b.raw);
+    const m = v.match(/^(\S+)\s+(.+)$/);
+    const p = m && parseBdayDate(m[1]);
+    if (!p){ toast("첫 부분을 날짜로 써 주세요 (예: 12-30 홍길동)"); return; }
+    await mutate("birth", lines => { if (!replaceRaw(lines, b.raw, bdayLine(p.md, m[2], p.year))) return false; sortBday(lines); });
+  }, async () => delBlock("birth", b.raw));
+}
+
+/* ========= 휴일 목록 · 개인 일정 =========
+   0-0. 업무일지/0-0-7 반복/휴일 목록.md, 개인 일정.md
+   한 줄에 하나: "YYYY-MM-DD(요일) 내용" · 날짜순으로 정렬해 저장 · 달력에 빨간 점(휴일)·초록 점(개인 일정) */
+const DLISTS = {
+  holi: { name: "휴일 목록.md", title: "휴일 목록", dot: "hol", icon: "🔴", ph: "휴일 이름 (예: 성탄절)", unit: "일", open: false },
+  pers: { name: "개인 일정.md", title: "개인 일정", dot: "pers", icon: "🟢", ph: "내용 (예: 15:00 치과)", unit: "건", open: true },
+};
+try{ const st = JSON.parse(localStorage.getItem("worklog-dlist-open") || "{}"); for (const k in st) if (DLISTS[k]) DLISTS[k].open = !!st[k]; }catch{}
+const DLINE_RE = /^(\d{4})-(\d{2})-(\d{2})(?:\s*\([^)]*\))?\s*(.*)$/;
+function parseDList(key){
+  const d = data[key];
+  if (!d || d.missing) return [];
+  const out = [];
+  for (let i = fmEnd(d.lines); i < d.lines.length; i++){
+    const m = d.lines[i].match(DLINE_RE);
+    if (m) out.push({ i, raw: d.lines[i], date: `${m[1]}-${m[2]}-${m[3]}`, text: m[4].trim() });
+  }
+  return out;
+}
+function dlistOn(key, dateStr){ return parseDList(key).filter(x => x.date === dateStr); }
+let dlistIndex = {};
+function indexDLists(){
+  dlistIndex = {};
+  for (const key of Object.keys(DLISTS)){ const m = {}; for (const x of parseDList(key)) (m[x.date] = m[x.date] || []).push(x); dlistIndex[key] = m; }
+}
+const dOn = (key, ds) => (dlistIndex[key] && dlistIndex[key][ds]) || [];
+/* 날짜: 2026-12-25, 12/25, 12월 25일 (연도 없으면 오늘 이후 가장 가까운 날) */
+function parseDListDate(s){
+  const p = parseBdayDate(s);
+  if (!p) return null;
+  let y = p.year;
+  if (!y){ const t = todayDate(); y = t.getFullYear(); if (parseYmd(`${y}-${p.md}`) < t) y++; }
+  const ds = `${y}-${p.md}`, dt = parseYmd(ds);
+  if (ymd(dt) !== ds) return null;
+  return ds;
+}
+const dLine = (ds, text) => `${ds}(${wd(parseYmd(ds))}) ${text.trim()}`.trimEnd();
+function insertDList(lines, line){
+  const ds = line.slice(0, 10);
+  const L = [];
+  for (let i = fmEnd(lines); i < lines.length; i++){ const m = lines[i].match(DLINE_RE); if (m) L.push({ i, date: `${m[1]}-${m[2]}-${m[3]}` }); }
+  const after = L.find(x => x.date > ds);
+  if (after){ lines.splice(after.i, 0, line); return; }
+  if (L.length){ lines.splice(L[L.length - 1].i + 1, 0, line); return; }
+  insertAfterContent(lines, fmEnd(lines), contentEnd(lines), [line]);
+}
+function sortDList(lines){
+  const L = [];
+  for (let i = fmEnd(lines); i < lines.length; i++) if (DLINE_RE.test(lines[i])) L.push(i);
+  const sorted = L.map(i => lines[i]).sort((a, b) => a.slice(0, 10) < b.slice(0, 10) ? -1 : a.slice(0, 10) > b.slice(0, 10) ? 1 : 0);
+  L.forEach((i, k) => { lines[i] = sorted[k]; });
+}
+async function ensureDListFile(key){
+  if (files[key] && data[key] && !data[key].missing) return true;
+  try{
+    const dir = await dirFor("cal", true);
+    const name = DLISTS[key].name;
+    if (!(await hasFile(dir, name))){
+      if (!vIndex) await buildIndex();
+      const fm = await newPageFrontmatter();
+      const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await w.write([...fm, ""].join("\n")); await w.close();
+    }
+    files[key] = { dir, name, path: mainPrefix() + subFor("cal").join("/") + "/" + name };
+    return true;
+  }catch(e){ toast("파일을 만들지 못했습니다: " + e.message); return false; }
+}
+function renderDList(key){
+  const cfg = DLISTS[key], el = document.getElementById("p-" + key);
+  if (!el) return;
+  const t = todayDate(), today = ymd(t);
+  const list = parseDList(key).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  const upcoming = list.filter(x => x.date >= today).length;
+  let h = `<details class="bday" ${cfg.open ? "open" : ""}><summary class="ph"><h2>${cfg.title}</h2><span class="cnt">${list.length ? `${upcoming}${cfg.unit} 남음` : ""}</span></summary>`;
+  h += list.map(x => { const dt = parseYmd(x.date), past = x.date < today;
+    return `<div class="item ${past ? "past" : ""}"><div class="bdate" style="width:auto;min-width:74px"><span class="dot ${cfg.dot}" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>${dt.getFullYear() !== t.getFullYear() ? dt.getFullYear() % 100 + "/" : ""}${dt.getMonth() + 1}/${dt.getDate()} (${wd(dt)})</div><div class="body">${inline(x.text)}</div>
+      <div class="acts">${btn("편집", () => editDList(key, x))}${btn("삭제", () => delBlock(key, x.raw), "danger")}</div></div>`; }).join("")
+    || `<div class="empty">${files[key] ? "등록된 항목이 없습니다." : `${esc(subFor("cal").join("/") + "/" + cfg.name)} 파일은 처음 추가할 때 만들어집니다.`}</div>`;
+  h += `<div class="bdrow"><input class="bdd" data-dd="${key}" placeholder="날짜 (12/25)" autocomplete="off"><input class="bdn" data-dt="${key}" placeholder="${esc(cfg.ph)}" autocomplete="off"><button data-act="${act(() => submitDList(key))}">추가</button></div>`;
+  h += `</details>`;
+  el.innerHTML = h;
+  el.querySelector("details").addEventListener("toggle", e => {
+    cfg.open = e.target.open;
+    try{ const st = {}; for (const k in DLISTS) st[k] = DLISTS[k].open; localStorage.setItem("worklog-dlist-open", JSON.stringify(st)); }catch{}
+  });
+  for (const inp of el.querySelectorAll(".bdrow input")) inp.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); submitDList(key); } });
+}
+async function submitDList(key){
+  const di = document.querySelector(`[data-dd="${key}"]`), ti = document.querySelector(`[data-dt="${key}"]`);
+  const ds = parseDListDate(di.value), text = ti.value.trim();
+  if (!ds){ toast("날짜를 읽지 못했습니다. 예: 12/25, 2026-12-25"); di.focus(); return; }
+  if (!text){ toast("내용을 입력해 주세요"); ti.focus(); return; }
+  if (!(await ensureDListFile(key))) return;
+  await mutate(key, lines => insertDList(lines, dLine(ds, text)));
+}
+function editDList(key, x){
+  openDialog(DLISTS[key].title + " 편집 — 날짜 내용 (예: 2026-12-25 성탄절)", x.date + " " + x.text, async (val) => {
+    const v = val.trim();
+    if (!v) return delBlock(key, x.raw);
+    const m = v.match(/^(\S+)\s+([\s\S]+)$/);
+    const ds = m && parseDListDate(m[1]);
+    if (!ds){ toast("첫 부분을 날짜로 써 주세요 (예: 2026-12-25 성탄절)"); return; }
+    await mutate(key, lines => { if (!replaceRaw(lines, x.raw, dLine(ds, m[2].replace(/\n/g, " ")))) return false; sortDList(lines); });
+  }, async () => delBlock(key, x.raw));
+}
+
+/* ========= 달력 ========= */
+let calMonth = null;   // 표시 중인 달의 1일
+function isoWeek(d){
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() + 3 - ((x.getDay() + 6) % 7));        // 그 주의 목요일
+  const w1 = new Date(x.getFullYear(), 0, 4);
+  return 1 + Math.round(((x - w1) / 86400000 - 3 + ((w1.getDay() + 6) % 7)) / 7);
+}
+let calEvents = {};
+function renderCal(t){
+  const el = document.getElementById("p-cal");
+  if (!calMonth) calMonth = new Date(t.getFullYear(), t.getMonth(), 1);
+  calEvents = {};
+  indexBday();
+  indexDLists();
+  if (data.sched && !data.sched.missing)
+    for (const it of parseSched(data.sched.lines)) if (it.date) (calEvents[it.date] = calEvents[it.date] || []).push(it);
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  let h = `<div class="ph"><h2>${y}년 ${m + 1}월 <span style="color:var(--muted);font-weight:500">(${["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][m]})</span></h2><div class="spacer"></div><div class="calnav">
+    ${btn("‹", () => { calMonth = new Date(y, m - 1, 1); renderCal(todayDate()); })}
+    ${btn("오늘", () => { calMonth = null; renderCal(todayDate()); })}
+    ${btn("›", () => { calMonth = new Date(y, m + 1, 1); renderCal(todayDate()); })}</div></div>`;
+  h += `<table class="cal"><thead><tr><th>주차</th>${["일","월","화","수","목","금","토"].map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>`;
+  const first = new Date(y, m, 1);
+  const start = new Date(first); start.setDate(1 - first.getDay());   // 일요일 시작
+  const last = new Date(y, m + 1, 0);
+  for (let d = new Date(start); d <= last || d.getDay() !== 0; ){
+    const mon = new Date(d); mon.setDate(d.getDate() + 1);   // 주차는 그 줄의 월요일 기준 (기존 Wnn 폴더와 동일)
+    h += `<tr><td class="wk">W${pad(isoWeek(mon))}</td>`;
+    for (let k = 0; k < 7; k++){
+      const key = ymd(d), evs = calEvents[key] || [], bds = bdaysOn(d), hol = dOn("holi", key), per = dOn("pers", key);
+      const n = evs.length, nb = bds.length, nh = hol.length, np = per.length, any = n || nb || nh || np;
+      const cls = [d.getMonth() !== m ? "out" : "", +d === +t ? "today" : "", d.getDay() === 0 || nh ? "sun" : "", d.getDay() === 6 && !nh ? "sat" : "", any ? "has" : ""].join(" ");
+      const dots = any ? `<div class="dots">${dotRun(nh, "hol")}${dotRun(n, "")}${dotRun(np, "pers")}${dotRun(nb, "bd")}</div>` : "";
+      h += `<td class="${cls}" ${any ? `data-date="${key}"` : ""}><span class="dn">${d.getDate()}</span>${dots}</td>`;
+      d.setDate(d.getDate() + 1);
+    }
+    h += `</tr>`;
+  }
+  h += `</tbody></table>`;
+  el.innerHTML = h;
+}
+function dotRun(n, c){
+  if (!n) return "";
+  return `<span class='dot ${c}'></span>`.repeat(n > 4 ? 3 : n) + (n > 4 ? `<span class="more ${c}">+${n - 3}</span>` : "");
+}
+document.addEventListener("mouseover", e => {
+  const td = e.target.closest && e.target.closest(".cal td[data-date]");
+  const tip = document.getElementById("tip");
+  if (!td){ tip.style.display = "none"; return; }
+  const key = td.dataset.date, dt = parseYmd(key), evs = calEvents[key] || [], bds = bdaysOn(dt), hol = dOn("holi", key), per = dOn("pers", key);
+  const cnt = [hol.length ? "휴일" : "", evs.length ? `일정 ${evs.length}건` : "", per.length ? `개인 ${per.length}건` : "", bds.length ? `생일 ${bds.length}명` : ""].filter(Boolean).join(" · ");
+  tip.innerHTML = `<div class="tdate">${dt.getMonth() + 1}월 ${dt.getDate()}일 (${wd(dt)}) · ${cnt}</div>` +
+    hol.map(x => `<div class="thol">🔴 ${inline(x.text)}</div>`).join("") +
+    per.map(x => `<div class="tper">🟢 ${inline(x.text)}</div>`).join("") +
+    bds.map(b => `<div class="tbd">🎂 ${esc(b.name)}</div>`).join("") +
+    evs.map(it => `<div class="tev">${inline(it.text)}${childrenHtml(it.rest)}</div>`).join("");
+  tip.style.display = "block";
+  const r = td.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  let x = r.right + 8, yy = r.top;
+  if (x + tw > innerWidth - 8) x = r.left - tw - 8;
+  if (x < 8) x = 8;
+  if (yy + th > innerHeight - 8) yy = innerHeight - th - 8;
+  tip.style.left = x + "px"; tip.style.top = Math.max(8, yy) + "px";
+});
+
+function ddLabel(dt, t){ const n = dayDiff(dt, t); return n === 0 ? "D-day" : n > 0 ? `D-${n}` : `D+${-n}`; }
+function ddCls(dt, t){ const n = dayDiff(dt, t); return n === 0 ? "d0" : n > 0 && n <= 3 ? "d3" : ""; }
+function evHtml(it, t, past){
+  const dt = parseYmd(it.date);
+  return `<div class="item ev ${past ? "past" : ""}">
+    <div class="date">${dt.getMonth()+1}/${dt.getDate()} (${wd(dt)})</div>
+    <div class="body">${past ? "" : `<span class="dd ${ddCls(dt,t)}">${ddLabel(dt,t)}</span>`}${inline(it.text)}${childrenHtml(it.rest)}</div>
+    <div class="acts">${btn("편집", () => editBlock("sched", it.raw, "일정 편집", reSortSched))}${btn("삭제", () => delBlock("sched", it.raw), "danger")}</div>
+  </div>`;
+}
+function itemHtml(it, onEdit, extraBtns=""){
+  return `<div class="item"><div class="body">${inline(it.head)}${childrenHtml(it.rest)}</div>
+    <div class="acts">${extraBtns}${btn("편집", onEdit)}</div></div>`;
+}
+
+function renderTodo(){
+  const el = document.getElementById("p-todo");
+  const d = data.todo;
+  let h = `<div class="ph"><h2>${esc(titleOf("todo"))}</h2><span class="cnt"></span><div class="spacer"></div>${btn("+ 새 페이지", () => openNewPage({ linkInto: "todo" }))}</div>`;
+  if (d.missing){ el.innerHTML = h + missingHtml("todo"); return; }
+  const items = lineBlocks(d.lines, fmEnd(d.lines), bodyEnd(d.lines));
+  h += items.map(it => `<div class="item">
+      <button class="check" title="완료 → 오늘 완료 목록으로 이동" data-act="${act(() => completeTodo(it))}"></button>
+      <div class="body">${inline(it.head)}${childrenHtml(it.rest)}</div>
+      <div class="acts">${btn("구상중으로", () => moveTodoToIdea(it))}${btn("편집", () => editBlock("todo", it.raw, "To-Do 편집"))}${btn("삭제", () => delBlock("todo", it.raw), "danger")}</div>
+    </div>`).join("") || `<div class="empty">할 일이 없습니다.</div>`;
+  h += addRow("할 일 추가", v => addTodo(v));
+  el.innerHTML = h;
+  el.querySelector(".cnt").textContent = items.length ? `${items.length}` : "";
+}
+
+function renderCollab(){
+  const el = document.getElementById("p-collab");
+  const d = data.collab;
+  let h = `<div class="ph"><h2>${esc(titleOf("collab"))}</h2></div>`;
+  if (d.missing){ el.innerHTML = h + missingHtml("collab"); return; }
+  const { links, sections } = parseCollab(d.lines);
+  for (const name of links){
+    const key = "p:" + name;
+    const p = persons[name] ? files[key] : null;
+    h += `<div class="person"><div class="pname"><a href="${obsLink(p ? p.path.replace(/\.md$/,"") : name)}">${esc(name)}</a><span class="cnt" style="color:var(--muted);font-size:12px">별도 노트</span></div>`;
+    if (p && data[key] && !data[key].missing){
+      const L = data[key].lines;
+      const items = lineBlocks(L, fmEnd(L), bodyEnd(L));
+      h += items.map(it => itemHtml(it, () => editBlock(key, it.raw, name + " 편집"), btn("삭제", () => delBlock(key, it.raw), "danger"))).join("") || `<div class="empty">내용 없음</div>`;
+      h += addRow(name + "에게 추가", v => addPersonNote(key, v));
+    } else h += `<div class="empty">노트 파일을 찾지 못했습니다.</div>`;
+    h += `</div>`;
+  }
+  for (const sc of sections){
+    h += `<div class="person"><div class="pname">${esc(sc.name)}</div>`;
+    h += sc.items.map(it => itemHtml(it, () => editBlock("collab", it.raw, sc.name + " 편집"), btn("삭제", () => delBlock("collab", it.raw), "danger"))).join("") || `<div class="empty">내용 없음</div>`;
+    h += addRow(sc.name + "에게 추가", v => addCollab(sc.name, v));
+    h += `</div>`;
+  }
+  if (!links.length && !sections.length) h += `<div class="empty">협업 항목이 없습니다. 옵시디언에서 <code>## 이름</code> 섹션을 만들면 여기 나타납니다.</div>`;
+  el.innerHTML = h;
+}
+
+function renderIdea(){
+  const el = document.getElementById("p-idea");
+  const d = data.idea;
+  let h = `<div class="ph"><h2>${esc(titleOf("idea"))}</h2><span class="cnt"></span><div class="spacer"></div>${btn("+ 새 페이지", () => openNewPage({ linkInto: "idea" }))}</div>`;
+  if (d.missing){ el.innerHTML = h + missingHtml("idea"); return; }
+  const blocks = paraBlocks(d.lines, fmEnd(d.lines), bodyEnd(d.lines));
+  let n = 0;
+  for (const b of blocks){
+    if (b.heading !== undefined){ h += `<div class="group">${inline(b.heading)}</div>`; continue; }
+    n++;
+    const isDone = /^\(완료\)/.test(b.head);
+    h += `<div class="card ${isDone ? "isdone" : ""}">
+      <div class="head">${inline(b.head)}</div>${childrenHtml(b.rest)}
+      <div class="acts">${btn(isDone ? "완료 해제" : "(완료)", () => toggleIdeaDone(b))}${btn("편집", () => editBlock("idea", b.raw, "구상 편집", null, true))}${btn("삭제", () => delBlock("idea", b.raw, true), "danger")}</div>
+    </div>`;
+  }
+  if (!n) h += `<div class="empty">구상 중인 일이 없습니다.</div>`;
+  h += addRow("구상 추가", v => addIdea(v));
+  el.innerHTML = h;
+  el.querySelector(".cnt").textContent = n ? `${n}` : "";
+}
+
+let doneQuery = "";
+function renderDone(t){
+  const el = document.getElementById("p-done");
+  const d = data.done;
+  let h = `<div class="ph"><h2>${esc(titleOf("done"))}</h2><span class="cnt"></span></div>`;
+  if (d.missing){ el.innerHTML = h + missingHtml("done"); return; }
+  h += `<input id="doneSearch" placeholder="누적 기록 검색 (오늘 포함) ⌘F" value="${esc(doneQuery)}" style="width:100%;margin-bottom:8px" autocomplete="off">`;
+  h += addRow("오늘 한 일 추가", v => addDone(v));
+  h += `<div id="doneList"></div>`;
+  el.innerHTML = h;
+  const days = parseDone(d.lines);
+  const total = days.reduce((a, x) => a + x.items.length, 0);
+  el.querySelector(".cnt").textContent = `누적 ${total}건 · ${days.length}일`;
+  const s = document.getElementById("doneSearch");
+  // 검색은 목록만 다시 그린다 (한글 입력 중 끊김 방지)
+  s.addEventListener("input", () => { doneQuery = s.value; renderDoneList(todayDate()); });
+  renderDoneList(t);
+}
+function renderDoneList(t){
+  const box = document.getElementById("doneList");
+  if (!box) return;
+  const days = parseDone(data.done.lines);
+  const today = ymd(t);
+  const q = doneQuery.trim().toLowerCase();
+  let h = "";
+  if (!q){
+    const todayDay = days.find(x => x.date === today);
+    h += `<div class="group" style="margin-top:12px">오늘 (${today.slice(5).replace("-","/")} ${wd(t)})</div>`;
+    h += todayDay && todayDay.items.length ? todayDay.items.map(it => doneItemHtml(it)).join("") : `<div class="empty">아직 기록이 없습니다.</div>`;
+    let shown = 0;
+    for (const day of days){
+      if (day.date === today) continue;
+      shown++;
+      if (shown > 60) continue;
+      h += `<details class="day"><summary>${esc(day.title)} <span class="c">${day.items.length}건</span></summary>${day.items.map(it => doneItemHtml(it)).join("")}</details>`;
+    }
+    if (shown > 60) h += `<div class="empty">더 오래된 기록 ${shown - 60}일은 검색으로 찾을 수 있습니다.</div>`;
+  } else {
+    let hits = 0, n = 0;
+    for (const day of days){
+      const items = day.items.filter(it => it.raw.toLowerCase().includes(q));
+      if (!items.length) continue;
+      n++; hits += items.length;
+      h += `<details class="day" open><summary>${esc(day.title)}${day.date === today ? " · 오늘" : ""} <span class="c">${items.length}건</span></summary>${items.map(it => doneItemHtml(it)).join("")}</details>`;
+    }
+    h = (n ? `<div class="group" style="margin-top:12px">검색 결과 ${hits}건 · ${n}일</div>` : `<div class="empty" style="margin-top:12px">"${esc(doneQuery)}" 검색 결과가 없습니다.</div>`) + h;
+  }
+  box.innerHTML = h;
+}
+function doneItemHtml(it){
+  return `<div class="item"><div class="body">${inline(it.head)}${childrenHtml(it.rest)}</div>
+    <div class="acts">${btn("편집", () => editBlock("done", it.raw, "완료 항목 편집"))}${btn("삭제", () => delBlock("done", it.raw), "danger")}</div></div>`;
+}
+function addRow(ph, fn){
+  const id = act(fn);
+  return `<div class="addrow"><input placeholder="${esc(ph)}" data-add="${id}"><button data-addbtn="${id}">추가</button></div>`;
+}
+
+/* ========= 변경 동작 ========= */
+function editBlock(key, raw, title, after, tidy){
+  openDialog(title, raw, async (val) => {
+    const v = val.replace(/\r\n/g, "\n").replace(/\s+$/,"");
+    await mutate(key, lines => { if (!replaceRaw(lines, raw, v, tidy)) return false; if (after) after(lines); });
+  }, async () => delBlock(key, raw, tidy));
+}
+function delBlock(key, raw, tidy){
+  if (!confirm("이 항목을 삭제할까요?\n\n" + raw)) return;
+  return mutate(key, lines => replaceRaw(lines, raw, "", tidy));
+}
+/* 일정 편집 후 날짜가 바뀌었으면 날짜순 자리로 옮긴다 */
+function reSortSched(lines){
+  const items = parseSched(lines).filter(i => i.date);
+  for (let k = 1; k < items.length; k++){
+    if (items[k].date < items[k-1].date){
+      const it = items[k];
+      const moved = lines.splice(it.start, it.end - it.start);
+      insertSched(lines, it.date, moved);
+      return reSortSched(lines);
+    }
+  }
+}
+function insertSched(lines, date, newLines){
+  const items = parseSched(lines).filter(i => i.date);
+  const after = items.find(i => i.date > date);
+  if (after){ lines.splice(after.start, 0, ...newLines); return; }
+  if (items.length){ lines.splice(items[items.length - 1].end, 0, ...newLines); return; }
+  insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), newLines);
+}
+function schedLine(dateStr, text){ return `${dateStr}(${wd(parseYmd(dateStr))}) ${text}`.trimEnd(); }
+function addSched(dateStr, text){
+  return mutate("sched", lines => insertSched(lines, dateStr, [schedLine(dateStr, text)]));
+}
+function openAddSched(){
+  const def = ymd(new Date(Date.now() + 86400000));
+  openDialog("일정 추가 — 첫 줄: 날짜 내용 (예: 2026-12-11 오후 2시 본사 줌미팅)", def + " ", async (val) => {
+    const lines = val.replace(/\s+$/,"").split("\n");
+    const p = parseDatePrefix(lines[0]);
+    if (!p){ toast("첫 줄을 날짜로 시작해 주세요 (예: 12/11, 2026-12-11, 내일)"); return; }
+    const all = [schedLine(p.date, p.rest), ...lines.slice(1)];
+    await mutate("sched", L => insertSched(L, p.date, all));
+  });
+}
+function addTodo(text){ return mutate("todo", lines => insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), text.split("\n"))); }
+function addIdea(text){ return mutate("idea", lines => insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), ["", ...text.split("\n")])); }
+function addCollab(name, text){
+  const line = text;
+  return mutate("collab", lines => {
+    const sc = parseCollab(lines).sections.find(s => s.name === name);
+    if (sc) insertAfterContent(lines, sc.hStart, sc.end, [line]);
+    else insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), ["", `## ${name}`, line]);
+  });
+}
+function addPersonNote(key, text){
+  const line = text;
+  return mutate(key, lines => insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), [line]));
+}
+/* 오늘 날짜 섹션에 추가 (없으면 맨 위에 만든다) */
+function insertDone(lines, newLines){
+  const t = todayDate(), today = ymd(t);
+  const days = parseDone(lines);
+  const day = days.find(d => d.date === today);
+  if (day){
+    // 오늘 섹션의 맨 위 (제목 바로 아래)
+    lines.splice(day.hStart + 1, 0, ...newLines);
+    return;
+  }
+  const head = [`## ${today} (${wd(t)})`, ...newLines, "", "", "---"];
+  if (days.length){ lines.splice(days[0].hStart, 0, ...head); return; }
+  const r = lastRule(lines);
+  if (r >= 0) lines.splice(r, 0, ...head.slice(0, -1)); else lines.push(...head.slice(0, -1));
+}
+function addDone(text){ return mutate("done", lines => insertDone(lines, text.split("\n"))); }
+async function completeTodo(it){
+  const ok = await mutate("done", lines => insertDone(lines, it.raw.split("\n")));
+  if (ok) await mutate("todo", lines => replaceRaw(lines, it.raw, ""));
+}
+async function moveTodoToIdea(it){
+  const ok = await mutate("idea", lines => insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), ["", ...it.raw.split("\n")]));
+  if (ok) await mutate("todo", lines => replaceRaw(lines, it.raw, ""));
+}
+function toggleIdeaDone(b){
+  const L = b.raw.split("\n");
+  L[0] = /^\(완료\)\s?/.test(L[0]) ? L[0].replace(/^\(완료\)\s?/, "") : "(완료)" + L[0];
+  return mutate("idea", lines => replaceRaw(lines, b.raw, L.join("\n")));
+}
+
+/* ========= Siri 받은 메모 ========= */
+const SIRI_RE = /^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{1,2}:\d{2}))?\s+(.*)$/;
+function siriItems(){
+  const L = data.siri.lines;
+  return lineBlocks(L, fmEnd(L), L.length).map(it => {
+    const m = it.head.match(SIRI_RE);
+    return { ...it, when: m ? `${+m[2]}/${+m[3]}${m[4] ? " " + m[4] : ""}` : "", text: m ? m[5] : it.head };
+  });
+}
+function renderSiri(){
+  const el = document.getElementById("p-siri");
+  const d = data.siri;
+  let h = `<div class="ph"><h2>Siri</h2><span class="cnt"></span><div class="spacer"></div><span style="color:var(--muted);font-size:12px">미리알림에서 받은 메모</span></div>`;
+  if (!files.siri || d.missing){
+    h += `<div class="empty">${esc(MAIN_DIR + "/" + subFor("comp").join("/"))}/Siri.md 파일이 아직 없습니다.</div>`;
+    h += `<div style="margin-top:6px">${btn("Siri.md 만들기", () => createSiriFile(), "primary")}</div>`;
+    el.innerHTML = h; return;
+  }
+  const items = siriItems();
+  h += items.map(it => `<div class="item">
+      <div class="body">${it.when ? `<span class="siriwhen">${esc(it.when)}</span>` : ""}${inline(it.text)}${childrenHtml(it.rest)}</div>
+      <div class="acts">${btn("To-Do로", () => moveSiri(it, "todo"))}${btn("구상중으로", () => moveSiri(it, "idea"))}${btn("완료로", () => moveSiri(it, "done"))}${btn("편집", () => editBlock("siri", it.raw, "Siri 메모 편집"))}${btn("삭제", () => delBlock("siri", it.raw), "danger")}</div>
+    </div>`).join("") || `<div class="empty">새로 받은 메모가 없습니다.</div>`;
+  el.innerHTML = h;
+  el.querySelector(".cnt").textContent = items.length ? `${items.length}` : "";
+}
+/* 옮길 때는 앞의 날짜·시간을 떼고 내용만 넣는다 */
+async function moveSiri(it, to){
+  const L = [it.text, ...it.rest];
+  if (!files[to]){ toast("옮길 파일을 찾지 못했습니다"); return; }
+  const ok = to === "todo" ? await addTodo(L.join("\n")) : to === "idea" ? await addIdea(L.join("\n")) : await addDone(L.join("\n"));
+  if (ok) await mutate("siri", lines => replaceRaw(lines, it.raw, ""));
+}
+async function createSiriFile(){
+  try{
+    const dir = await dirFor("comp", true);
+    if (!(await hasFile(dir, "Siri.md"))){
+      if (!vIndex) await buildIndex();
+      const fm = await newPageFrontmatter();
+      const w = await (await dir.getFileHandle("Siri.md", { create: true })).createWritable();
+      await w.write([...fm, ""].join("\n")); await w.close();
+    }
+    vIndex = null; resolveCache.clear();
+    await loadAll(); setStatus("Siri.md 만듦 " + timeNow());
+  }catch(e){ toast("만들지 못했습니다: " + e.message); }
+}
+
+/* ========= 빠른 입력 ========= */
+function parseDatePrefix(s){
+  s = s.trim();
+  const t = todayDate();
+  let m, date = null, rest = "";
+  if ((m = s.match(/^(오늘|내일|모레)\s*(.*)$/))){
+    const d = new Date(t); d.setDate(d.getDate() + ({ "오늘":0, "내일":1, "모레":2 })[m[1]]);
+    date = ymd(d); rest = m[2];
+  } else if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s*\(.\))?\s*(.*)$/))){
+    date = `${m[1]}-${pad(m[2])}-${pad(m[3])}`; rest = m[4];
+  } else if ((m = s.match(/^(\d{1,2})[\/.](\d{1,2})(?:\s*\(.\))?\s*(.*)$/))){
+    let y = t.getFullYear();
+    let d = new Date(y, +m[1]-1, +m[2]);
+    if (d < t) d = new Date(y + 1, +m[1]-1, +m[2]);
+    date = ymd(d); rest = m[3];
+  } else if ((m = s.match(/^(\d{1,2})월\s*(\d{1,2})일\s*(.*)$/))){
+    let y = t.getFullYear();
+    let d = new Date(y, +m[1]-1, +m[2]);
+    if (d < t) d = new Date(y + 1, +m[1]-1, +m[2]);
+    date = ymd(d); rest = m[3];
+  }
+  if (!date || isNaN(parseYmd(date))) return null;
+  return { date, rest: rest.trim() };
+}
+/* ========= 대화상자 ========= */
+let dlgSave = null, dlgDel = null;
+function openDialog(title, text, onSave, onDelete){
+  const d = document.getElementById("dlg");
+  document.getElementById("dlgTitle").textContent = title;
+  const ta = document.getElementById("dlgText");
+  ta.value = text;
+  dlgSave = onSave; dlgDel = onDelete || null;
+  document.getElementById("dlgDelete").hidden = !onDelete;
+  d.showModal();
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+document.getElementById("dlgText").addEventListener("keydown", e => {
+  const ta = e.target;
+  if (e.key === "Tab"){
+    e.preventDefault();
+    const s = ta.selectionStart, en = ta.selectionEnd;
+    if (e.shiftKey){
+      const ls = ta.value.lastIndexOf("\n", s - 1) + 1;
+      if (ta.value[ls] === "\t"){ ta.value = ta.value.slice(0, ls) + ta.value.slice(ls + 1); ta.setSelectionRange(Math.max(s - 1, ls), Math.max(en - 1, ls)); }
+    } else { ta.setRangeText("\t", s, en, "end"); }
+  }
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)){ e.preventDefault(); document.getElementById("dlgSave").click(); }
+});
+document.getElementById("dlgCancel").onclick = () => document.getElementById("dlg").close();
+document.getElementById("dlgSave").onclick = async () => {
+  const v = document.getElementById("dlgText").value;
+  const fn = dlgSave; document.getElementById("dlg").close();
+  if (fn) await fn(v);
+};
+document.getElementById("dlgDelete").onclick = async () => {
+  const fn = dlgDel; document.getElementById("dlg").close();
+  if (fn) await fn();
+};
+
+/* ========= 공통 UI ========= */
+function setStatus(s, err){ const el = document.getElementById("status"); el.textContent = s; el.classList.toggle("err", !!err); }
+let toastT;
+function toast(s){ const el = document.getElementById("toast"); el.textContent = s; el.style.display = "block"; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = "none", 2600); }
+
+document.addEventListener("click", e => {
+  const lk = e.target.closest("a.wl");
+  if (lk){
+    if (e.metaKey || e.ctrlKey || e.shiftKey){ e.preventDefault(); openInObsidian(lk.dataset.link); return; }
+    e.preventDefault();
+    const fr = lk.closest("[data-from]");
+    openPageLink(lk.dataset.link, fr ? fr.dataset.from : "");
+    return;
+  }
+  const a = e.target.closest("[data-act]");
+  if (a && actions[a.dataset.act]){ actions[a.dataset.act](); return; }
+  const b = e.target.closest("[data-addbtn]");
+  if (b){ const inp = document.querySelector(`[data-add="${b.dataset.addbtn}"]`); submitAdd(inp); }
+});
+document.addEventListener("keydown", e => {
+  const inp = e.target.closest && e.target.closest("[data-add]");
+  if (inp && e.key === "Enter" && !e.isComposing){ e.preventDefault(); submitAdd(inp); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f" && document.getElementById("doneSearch")){ e.preventDefault(); document.getElementById("doneSearch").focus(); }
+});
+async function submitAdd(inp){
+  const v = inp.value.trim(); if (!v) return;
+  const fn = actions[inp.dataset.add];
+  inp.disabled = true;
+  const ok = await fn(v);
+  if (ok === false){ inp.disabled = false; }
+}
+document.getElementById("btnReload").onclick = () => { vIndex = null; loadAll().then(() => setStatus("다시 읽음 " + timeNow())); };
+document.getElementById("btnChange").onclick = () => pickFolder();
+document.getElementById("btnReorg").onclick = () => { if (HOST && HOST.reorganize) HOST.reorganize(); };
+
+/* ========= 3분할 폭 조절 ========= */
+const COLW_DEF = { w1: 27, w3: 33 };
+let colW = { ...COLW_DEF };
+try{ const v = JSON.parse(localStorage.getItem("worklog-colw") || "null"); if (v && v.w1 && v.w3) colW = v; }catch{}
+function applyColW(){ const m = document.getElementById("main"); m.style.setProperty("--w1", colW.w1 + "%"); m.style.setProperty("--w3", colW.w3 + "%"); }
+function saveColW(){ try{ localStorage.setItem("worklog-colw", JSON.stringify(colW)); }catch{} }
+applyColW();
+document.querySelectorAll(".gutter").forEach(g => {
+  g.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    g.setPointerCapture(e.pointerId);
+    g.classList.add("drag"); document.body.classList.add("resizing");
+    const r = document.getElementById("main").getBoundingClientRect();
+    const pad = 20, inner = r.width - pad * 2, MIN = 15;
+    const move = ev => {
+      const pct = (ev.clientX - r.left - pad) / inner * 100;
+      if (g.dataset.g === "1") colW.w1 = Math.min(Math.max(pct, MIN), 100 - colW.w3 - MIN);
+      else colW.w3 = Math.min(Math.max(100 - pct, MIN), 100 - colW.w1 - MIN);
+      colW.w1 = Math.round(colW.w1 * 10) / 10; colW.w3 = Math.round(colW.w3 * 10) / 10;
+      applyColW();
+    };
+    const up = () => { g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); g.classList.remove("drag"); document.body.classList.remove("resizing"); saveColW(); };
+    g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+  });
+  g.addEventListener("dblclick", () => { colW = { ...COLW_DEF }; applyColW(); saveColW(); });
+});
+
+/* 다른 창(옵시디언 등)에서 돌아오면 다시 읽기 */
+let lastDay = ymd(new Date());
+async function refreshIfIdle(){
+  if (!compDir || document.getElementById("dlg").open || document.getElementById("mealDlg").open || document.getElementById("newPgDlg").open || document.getElementById("memoDirDlg").open || pageMode === "edit" || dirtyDays.size) return;
+  const active = document.activeElement;
+  if (active && active.matches && active.matches("input[data-add], #doneSearch, .bdrow input") && active.value) return;
+  if (HOST && active && active.matches && active.matches("input, textarea, select")) return;
+  await loadAll();
+}
+/* 옵시디언 안에서는 창 포커스마다 다시 읽지 않는다 (입력 중 글자가 지워지는 문제). 대신 플러그인이 파일 변경을 알려준다. */
+if (!HOST) window.addEventListener("focus", refreshIfIdle);
+/* 플러그인: 다른 기기에서 동기화된 변경이 들어오면 다시 읽기 */
+window.__worklogRefresh = () => { if (!mutating) refreshIfIdle(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !HOST) refreshIfIdle(); });
+setInterval(() => { const d = ymd(new Date()); if (d !== lastDay){ lastDay = d; refreshIfIdle(); } }, 60000);
+
+/* =====================================================================
+   식수인원관리 탭
+   저장: 0-0. 업무일지/0-0-7 반복/식수인원/
+     인원 목록.md   — 표: | 구분 | Nama | 성함 | 메모 |
+     식수 계획.md   — "시작일: YYYY-MM-DD" (이번 주 월요일) + 4주(28일)치
+                       날짜별 "## YYYY-MM-DD (요일)" 아래
+                       "- 아침: 이름, 이름" / "- 점심: …" / "- 특별 [제목]: …" / "- 저녁: …"
+   ===================================================================== */
+const MEAL_DIR = ["0-0-7 반복", "식수인원"];
+const PEOPLE_FILE = "인원 목록.md";
+const PLAN_FILE = "식수 계획.md";
+const PLAN_WEEKS = 4;
+const MEAL_KINDS = [
+  { k: "b", ko: "아침", id: "Sarapan",     outId: "# Sarapan",     outKo: "# 조식" },
+  { k: "l", ko: "점심", id: "Makan Siang", outId: "* 10:30 mess",  outKo: "* 10:30 중식" },
+  { k: "d", ko: "저녁", id: "Makan Malam", outId: "* 16:00 mess",  outKo: "* 16:00 석식" },
+];
+const GROUPS = ["VVIP", "직원", "손님"];
+const WD_LONG = ["일요일","월요일","화요일","수요일","목요일","금요일","토요일"];
+let mealDir = null;
+let people = [];                 // {group, nama, ko, memo}
+let mealDays = {};               // date -> {b:[], l:[], d:[], sp:[{title, names}]}
+let mealStart = null;            // 계획 1주차(이번 주) 월요일
+let mealWeek = null;             // 화면에 보이는 주의 월요일
+let mealLang = "id";
+let mealOutDay = null;
+let mealExtra = { b: new Set(), l: new Set(), d: new Set() };
+let showPeople = false;
+let mealEdit = { b: false, l: false, d: false };
+let mealDaily = false;           // 일별 보기 탭
+let dailyLight = true;
+try{ dailyLight = localStorage.getItem("worklog-dailylight") !== "0"; }catch{}
+let hideDays = { 6: false, 0: false };   // 6=토, 0=일
+try{ const v = JSON.parse(localStorage.getItem("worklog-hidedays") || "null"); if (v) hideDays = v; }catch{}
+function setHideDay(n, on){ hideDays[n] = on; try{ localStorage.setItem("worklog-hidedays", JSON.stringify(hideDays)); }catch{} renderMeal(); }
+const dirtyDays = new Set();
+let mealSaveT = null, mealQueue = Promise.resolve();
+
+const mondayOf = d => { const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const emptyDay = () => ({ b: [], l: [], d: [], sp: [] });
+const dayOf = date => mealDays[date] || (mealDays[date] = emptyDay());
+const personBy = nama => people.find(p => p.nama === nama);
+const koName = nama => { const p = personBy(nama); return p && p.ko ? p.ko : nama; };
+const showName = nama => mealLang === "ko" ? koName(nama) : nama;
+
+let mealPath = "";
+async function getMealDir(create){
+  if (mealDir) return mealDir;
+  const f = await findSubDir(mainDir, "식수인원");
+  if (f){ mealPath = f.path; return (mealDir = f.dir); }
+  if (!create) return null;
+  try{ mealDir = await dirFor("meal", true); mealPath = subFor("meal").join("/"); return mealDir; }catch{ return null; }
+}
+async function readMealFile(name){
+  const d = await getMealDir(false);
+  if (!d) return null;
+  try{ return await (await (await d.getFileHandle(name)).getFile()).text(); }catch{ return null; }
+}
+async function writeMealFile(name, text, original){
+  const d = await getMealDir(true);
+  const key = "meal:" + name;
+  files[key] = { dir: d, name, path: mainPrefix() + (mealPath || subFor("meal").join("/")) + "/" + name };
+  if (original != null) await backupOnce(key, original);
+  const w = await (await d.getFileHandle(name, { create: true })).createWritable();
+  await w.write(text); await w.close();
+}
+
+/* ---------- 인원 목록 ---------- */
+function parsePeople(text){
+  const out = [];
+  for (const line of (text || "").split(/\r?\n/)){
+    if (!/^\s*\|/.test(line)) continue;
+    const cells = line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(s => s.trim());
+    if (cells.length < 3 || /^-+$/.test(cells[0].replace(/:/g, "")) || cells[1] === "Nama") continue;
+    const group = GROUPS.includes(cells[0]) ? cells[0] : "손님";
+    const hide = new Set((cells[4] || "").split(",").map(x => ({ "아침":"b", "점심":"l", "저녁":"d" })[x.trim()]).filter(Boolean));
+    if (cells[1]) out.push({ group, nama: cells[1], ko: cells[2] || "", memo: cells[3] || "", hide });
+  }
+  return out;
+}
+function serializePeople(list){
+  const c = s => (s || "").replace(/\|/g, "/").trim();
+  const sorted = GROUPS.flatMap(g => list.filter(p => p.group === g));
+  const hideTxt = p => MEAL_KINDS.filter(m => p.hide && p.hide.has(m.k)).map(m => m.ko).join(", ");
+  return ["# 인원 목록", "", "| 구분 | Nama | 성함 | 메모 | 표에서 숨김 |", "| --- | --- | --- | --- | --- |",
+    ...sorted.map(p => `| ${p.group} | ${c(p.nama)} | ${c(p.ko)} | ${c(p.memo)} | ${hideTxt(p)} |`)].join("\n") + "\n";
+}
+async function savePeople(){
+  setStatus("저장 중…");
+  const orig = await readMealFile(PEOPLE_FILE);
+  await writeMealFile(PEOPLE_FILE, serializePeople(people), orig);
+  setStatus("저장됨 " + timeNow());
+}
+
+/* ---------- 월별 식수 파일 ---------- */
+const SP_RE = /^-\s*특별\s*\[(.*)\]\s*:\s*(.*)$/;
+const MEAL_LINE_RE = /^-\s*(아침|점심|저녁|Sarapan|Makan Siang|Makan Malam)\s*:\s*(.*)$/;
+const splitNames = s => s.split(",").map(x => x.trim()).filter(Boolean);
+function parseMonth(text){
+  const days = {};
+  let cur = null, lastSp = null;
+  for (const line of (text || "").split(/\r?\n/)){
+    const h = line.match(/^##\s+(\d{4}-\d{2}-\d{2})/);
+    if (h){ cur = days[h[1]] = emptyDay(); lastSp = null; continue; }
+    if (!cur) continue;
+    // 특별 바로 아래 탭으로 들여쓴 줄 = 메뉴/메모
+    if (lastSp && /^[\t ]+\S/.test(line)){ lastSp.memo.push(line.replace(/^\t|^ {2,4}/, "")); continue; }
+    lastSp = null;
+    let m;
+    if ((m = line.match(SP_RE))){ lastSp = { title: m[1].trim() || "특별", names: splitNames(m[2]), memo: [] }; cur.sp.push(lastSp); }
+    else if ((m = line.match(MEAL_LINE_RE))){
+      const k = { "아침":"b", "Sarapan":"b", "점심":"l", "Makan Siang":"l", "저녁":"d", "Makan Malam":"d" }[m[1]];
+      cur[k] = splitNames(m[2]);
+    }
+  }
+  return days;
+}
+function parsePlanStart(text){
+  const m = (text || "").match(/^시작일\s*:\s*(\d{4}-\d{2}-\d{2})/m);
+  return m ? mondayOf(parseYmd(m[1])) : null;
+}
+function planDates(){ return [...Array(PLAN_WEEKS * 7)].map((_, i) => ymd(addDays(mealStart, i))); }
+function serializePlan(){
+  const out = ["# 식수 계획", "", `시작일: ${ymd(mealStart)}`, "", "> 이번 주 + 3주(총 4주). 금요일에 앱의 \"이번주 완료하기\"로 한 주씩 당깁니다.", ""];
+  for (const date of planDates()){
+    const x = mealDays[date] || emptyDay();
+    out.push(`## ${date} (${wd(parseYmd(date))})`);
+    if (x.b.length) out.push("- 아침: " + x.b.join(", "));
+    if (x.l.length) out.push("- 점심: " + x.l.join(", "));
+    for (const s of x.sp){
+      out.push(`- 특별 [${(s.title || "특별").replace(/[\[\]]/g, "")}]: ` + s.names.join(", "));
+      for (const m of (s.memo || [])) if (m.trim()) out.push("\t" + m);
+    }
+    if (x.d.length) out.push("- 저녁: " + x.d.join(", "));
+    out.push("");
+  }
+  return out.join("\n");
+}
+async function loadMeals(){
+  if (!mainDir) return;
+  mealDir = null;
+  people = parsePeople(await readMealFile(PEOPLE_FILE));
+  const text = await readMealFile(PLAN_FILE);
+  if (!dirtyDays.size){
+    mealStart = parsePlanStart(text) || mondayOf(new Date());
+    const all = parseMonth(text);
+    mealDays = {};
+    for (const d of planDates()) mealDays[d] = all[d] || emptyDay();
+  }
+  if (!mealWeek || mealWeek < mealStart || mealWeek > addDays(mealStart, (PLAN_WEEKS - 1) * 7)) mealWeek = new Date(mealStart);
+  renderMeal();
+}
+function markDirty(date){
+  dirtyDays.add(date);
+  setStatus("저장 대기…");
+  clearTimeout(mealSaveT);
+  mealSaveT = setTimeout(flushMeals, 500);
+}
+/* 계획 파일은 앱이 관리하므로 4주치를 통째로 다시 쓴다 */
+function flushMeals(){
+  if (!dirtyDays.size) return mealQueue;
+  mealQueue = mealQueue.then(async () => {
+    setStatus("저장 중…");
+    try{
+      const orig = await readMealFile(PLAN_FILE);
+      dirtyDays.clear();
+      const text = serializePlan();
+      if (text !== orig) await writeMealFile(PLAN_FILE, text, orig);
+      setStatus("저장됨 " + timeNow());
+    }catch(e){ console.error(e); setStatus("저장 실패: " + e.message, true); }
+  });
+  return mealQueue;
+}
+/* 이번주 완료하기: 2~4주차를 1~3주차로 당기고, 새 4주차는 새 3주차를 복사. 이번 주 데이터는 사라진다 */
+async function finishWeek(){
+  const s0 = mealStart, s1 = addDays(mealStart, 7);
+  if (!confirm(`이번 주(${s0.getMonth()+1}/${s0.getDate()}~) 데이터를 지우고,\n${s1.getMonth()+1}/${s1.getDate()}(월)부터 4주로 당길까요?\n\n· 2·3·4주차 → 1·2·3주차\n· 새 4주차 = 새 3주차 복사`)) return;
+  const old = mealDays, next = {};
+  for (let i = 0; i < PLAN_WEEKS * 7; i++){
+    const src = i < (PLAN_WEEKS - 1) * 7 ? i + 7 : i;      // 마지막 주는 (옛 4주차 = 새 3주차) 복사
+    next[ymd(addDays(s1, i))] = JSON.parse(JSON.stringify(old[ymd(addDays(s0, src))] || emptyDay()));
+  }
+  mealStart = s1; mealDays = next; mealWeek = new Date(s1);
+  mealExtra = { b: new Set(), l: new Set(), d: new Set() };
+  dirtyDays.add("all");
+  clearTimeout(mealSaveT);
+  await flushMeals();
+  renderMeal();
+  toast(`${s1.getMonth()+1}/${s1.getDate()}(월)부터 4주로 당겼습니다`);
+}
+
+/* ---------- 화면 ---------- */
+function weekDates(){ return [...Array(7)].map((_, i) => ymd(addDays(mealWeek, i))); }
+function mealCount(x, k){ return k === "sp" ? x.sp.reduce((a, s) => a + s.names.length, 0) : x[k].length; }
+
+function rowsFor(k, dates){
+  const present = new Set();
+  for (const d of dates) for (const n of (mealDays[d] ? mealDays[d][k] : [])) present.add(n);
+  for (const n of mealExtra[k]) present.add(n);
+  const editing = mealEdit[k];
+  // 숨긴 사람: 편집 중에는 보이고, 평소에는 그 주에 기록이 있을 때만 보인다
+  const rows = people.filter(p => present.has(p.nama) || (p.group === "직원" && (editing || !p.hide.has(k))) || (editing && p.hide.has(k))).map(p => p.nama);
+  for (const n of present) if (!rows.includes(n)) rows.push(n);
+  return rows;
+}
+
+function renderMeal(){
+  const el = document.getElementById("mealView");
+  if (!el || !mainDir) return;
+  const t = todayDate();
+  const allDates = weekDates();
+  const dates = allDates.filter(d => !hideDays[parseYmd(d).getDay()]);
+  const ds = dates.map(parseYmd);
+  if (!mealOutDay || !dates.includes(mealOutDay)) mealOutDay = dates.includes(ymd(t)) ? ymd(t) : dates[0];
+  const head = ds.map((d, i) => `<th class="${d.getDay() === 0 ? "sun" : d.getDay() === 6 ? "sat" : ""} ${dates[i] === ymd(t) ? "tday" : ""}">${d.getMonth()+1}/${d.getDate()}<br><span>${wd(d)}</span></th>`).join("");
+  let h = `<div class="mealbar">
+    <div class="wtabs">${[...Array(PLAN_WEEKS)].map((_, i) => { const m = addDays(mealStart, i * 7), e = addDays(m, 6); return `<button class="${!mealDaily && +m === +mealWeek ? "on" : ""}" data-act="${act(() => moveWeek(i))}">${i === 0 ? "이번 주" : i + 1 + "주차"}<small>W${pad(isoWeek(m))} · ${m.getMonth()+1}/${m.getDate()}–${e.getMonth()+1}/${e.getDate()}</small></button>`; }).join("")}<button class="daily ${mealDaily === "daily" ? "on" : ""}" data-act="${act(() => { mealDaily = "daily"; renderMeal(); })}">일별 보기<small>캡처용 · 아침·점심·저녁</small></button><button class="daily ${mealDaily === "sp" ? "on" : ""}" data-act="${act(() => { mealDaily = "sp"; renderMeal(); })}">스페셜 보기<small>캡처용 · 스페셜과 메뉴</small></button></div>
+    <span class="spacer"></span>
+    ${+mealWeek !== +mealStart ? btn("앞 주 내용 복사", () => copyPrevWeek()) : ""}
+    ${btn("이번주 완료하기 →", () => finishWeek(), "primary")}
+    <label class="hidechk"><input type="checkbox" data-hideday="6" ${hideDays[6] ? "checked" : ""}> 토요일 숨기기</label>
+    <label class="hidechk"><input type="checkbox" data-hideday="0" ${hideDays[0] ? "checked" : ""}> 일요일 숨기기</label>
+    ${btn(mealLang === "ko" ? "이름: 한글" : "이름: Nama", () => { mealLang = mealLang === "ko" ? "id" : "ko"; renderMeal(); })}
+    ${btn(showPeople ? "인원 목록 닫기" : "인원 목록 관리", () => { showPeople = !showPeople; renderMeal(); })}
+  </div>`;
+  if (mondayOf(t) > mealStart) h += `<div class="panel warnbox" style="margin-bottom:12px">계획 1주차(${mealStart.getMonth()+1}/${mealStart.getDate()}~)가 지났습니다. "이번주 완료하기"를 눌러 한 주 당겨 주세요.</div>`;
+  if (!people.length && !Object.values(mealDays).some(x => x.b.length || x.l.length || x.d.length || x.sp.length)){
+    h += `<div class="panel warnbox" style="margin-bottom:12px">"${esc(MAIN_DIR + "/" + (mealPath || subFor("meal").join("/")))}" 폴더에 인원 목록이 없습니다. 아래 "인원 목록 관리"에서 사람을 추가하거나, 받은 md 파일을 그 폴더에 넣어 주세요.</div>`;
+  }
+  if (mealDaily === "daily"){ el.innerHTML = h + dailyHtml(); return; }
+  if (mealDaily === "sp"){ el.innerHTML = h + specialHtml(); return; }
+  h += `<div class="mealgrid"><div class="mealmain">`;
+  if (showPeople) h += peoplePanel();
+  // 요약
+  h += `<section class="panel"><div class="ph"><h2>인원 요약</h2><span class="cnt">Orang</span></div><table class="mt sum"><thead><tr><th></th>${head}</tr></thead><tbody>`;
+  for (const [k, lab] of [["b","아침"],["l","점심"],["sp","특별"],["d","저녁"]]){
+    h += `<tr><td class="rl">${lab}</td>${dates.map(d => { const n = mealDays[d] ? mealCount(mealDays[d], k) : 0; return `<td class="${n ? "" : "zero"}">${n}</td>`; }).join("")}</tr>`;
+  }
+  h += `</tbody></table></section>`;
+  // 끼니별 표
+  for (const mk of MEAL_KINDS){
+    const rows = rowsFor(mk.k, dates);
+    const addable = people.filter(p => !rows.includes(p.nama));
+    const nHidden = people.filter(p => p.hide.has(mk.k) && !rows.includes(p.nama)).length;
+    h += `<section class="panel ${mealEdit[mk.k] ? "editing" : ""}"><div class="ph"><h2>${mk.ko}</h2><span class="cnt">${mk.id}${nHidden ? ` · 숨김 ${nHidden}명` : ""}</span><div class="spacer"></div>${btn(mealEdit[mk.k] ? "편집 완료" : "편집", () => { mealEdit[mk.k] = !mealEdit[mk.k]; renderMeal(); }, mealEdit[mk.k] ? "primary" : "")}</div>
+      <table class="mt"><thead><tr><th class="rl"></th>${head}</tr></thead><tbody>`;
+    h += `<tr class="cntrow"><td class="rl">인원</td>${dates.map(d => `<td>${mealDays[d] ? mealDays[d][mk.k].length : 0}</td>`).join("")}</tr>`;
+    for (const n of rows){
+      const p = personBy(n);
+      const hid = p && p.hide.has(mk.k);
+      h += `<tr data-drag="${esc(n)}" class="${hid ? "hiddenrow" : ""}"><td class="rl" data-mrow="${mk.k}" data-n="${esc(n)}" ${p ? `draggable="true"` : ""} title="클릭: 평일(월~금) 전체 켜기/끄기 · 끌어서 순서 변경"><span class="grip">⋮⋮</span><b>${esc(n)}</b>${p && p.ko && p.ko !== n ? `<small>${esc(p.ko)}</small>` : ""}${p && p.group !== "직원" ? `<em>${p.group}</em>` : ""}${hid ? `<em class="hidtag">숨김</em>` : ""}${mealEdit[mk.k] && p ? `<button class="eye" data-act="${act(() => toggleHide(p, mk.k))}">${hid ? "보이기" : "숨기기"}</button>` : ""}</td>`;
+      h += dates.map((d, i) => {
+        const on = mealDays[d] && mealDays[d][mk.k].includes(n);
+        return `<td class="mc ${on ? "on" : ""} ${ds[i].getDay() % 6 === 0 ? "we" : ""}" data-m="${mk.k}" data-d="${d}" data-n="${esc(n)}">${on ? "●" : ""}</td>`;
+      }).join("") + `</tr>`;
+    }
+    h += `</tbody></table>`;
+    if (addable.length) h += `<div class="addrow"><select data-addmeal="${mk.k}"><option value="">+ 사람 추가 (이번 주 표에 행 추가)</option>${GROUPS.map(g => { const ps = addable.filter(p => p.group === g); return ps.length ? `<optgroup label="${g}">${ps.map(p => `<option value="${esc(p.nama)}">${esc(p.nama)}${p.ko && p.ko !== p.nama ? " · " + esc(p.ko) : ""}${p.memo ? " (" + esc(p.memo) + ")" : ""}</option>`).join("")}</optgroup>` : ""; }).join("")}</select></div>`;
+    h += `</section>`;
+  }
+  // 특별
+  h += `<section class="panel"><div class="ph"><h2>특별</h2><span class="cnt">Spesial · 도시락 등 별도 준비</span></div><div class="spgrid" style="grid-template-columns:repeat(${dates.length},minmax(0,1fr))">`;
+  h += dates.map((d, i) => {
+    const x = mealDays[d] || emptyDay();
+    return `<div class="spday ${dates[i] === ymd(t) ? "tday" : ""}"><div class="sph">${ds[i].getMonth()+1}/${ds[i].getDate()} ${wd(ds[i])}</div>
+      ${x.sp.map((s, j) => `<div class="spc" data-act="${act(() => editSpecial(d, j))}"><b>${esc(s.title)}</b> <span>${s.names.length}명</span><div>${s.names.map(n => esc(showName(n))).join(", ")}</div>${(s.memo || []).filter(m => m.trim()).length ? `<div class="spmemo">${(s.memo || []).filter(m => m.trim()).map(m => esc(m)).join("<br>")}</div>` : ""}</div>`).join("")}
+      <button class="spadd" data-act="${act(() => editSpecial(d, -1))}">+ 추가</button></div>`;
+  }).join("");
+  h += `</div></section></div>`;
+  // 출력
+  h += `<div class="mealside"><section class="panel"><div class="ph"><h2>전달용 텍스트</h2><div class="spacer"></div>${btn(mealLang === "ko" ? "한글" : "Indonesia", () => { mealLang = mealLang === "ko" ? "id" : "ko"; renderMeal(); })}</div>
+    <div class="daypick">${dates.map((d, i) => `<button class="${d === mealOutDay ? "primary" : ""}" data-act="${act(() => { mealOutDay = d; renderMeal(); })}">${ds[i].getDate()} ${wd(ds[i])}</button>`).join("")}</div>
+    <pre class="out" id="mealOut">${esc(dayText(mealOutDay))}</pre>
+    <div class="row" style="display:flex;gap:6px">${btn("이 날 복사", () => copyText(dayText(mealOutDay)), "primary")}${btn("주간 전체 복사", () => copyText(allDates.filter(d => mealDays[d] && (mealCount(mealDays[d],"b")+mealCount(mealDays[d],"l")+mealCount(mealDays[d],"d")+mealCount(mealDays[d],"sp"))).map(dayText).join("\n\n")))}</div>
+  </section></div></div>`;
+  el.innerHTML = h;
+}
+function peoplePanel(){
+  let h = `<section class="panel"><div class="ph"><h2>인원 목록</h2><span class="cnt">${people.length}명 · Nama는 식수 기록에 쓰이는 이름입니다</span></div><table class="mt plist"><thead><tr><th>구분</th><th>Nama</th><th>성함</th><th>메모</th><th></th></tr></thead><tbody>`;
+  for (const g of GROUPS) for (const p of people.filter(x => x.group === g)){
+    h += `<tr data-drag="${esc(p.nama)}"><td draggable="true" class="pdrag"><span class="grip">⋮⋮</span>${p.group}</td><td>${esc(p.nama)}</td><td>${esc(p.ko)}</td><td>${esc(p.memo)}</td><td class="acts2">${btn("편집", () => editPerson(p))}${btn("삭제", () => delPerson(p), "danger")}</td></tr>`;
+  }
+  h += `</tbody></table><div class="addrow"><select id="ppG">${GROUPS.map(g => `<option ${g === "손님" ? "selected" : ""}>${g}</option>`).join("")}</select><input id="ppN" placeholder="Nama (예: Mr. Kim)"><input id="ppK" placeholder="성함 (예: 김철수 과장님)"><input id="ppM" placeholder="메모"><button data-act="${act(() => addPerson())}">추가</button></div></section>`;
+  return h;
+}
+function dayText(date){
+  const d = parseYmd(date), x = mealDays[date] || emptyDay();
+  const ko = mealLang === "ko";
+  const unit = n => ko ? `[ ${n}명 ]` : `[ ${n} Orang ]`;
+  const L = [`${date.slice(5)} ${WD_LONG[d.getDay()]}`];
+  const block = (label, names) => { L.push(`${label}  ${unit(names.length)}`); for (const n of names) L.push(showName(n)); };
+  block(ko ? MEAL_KINDS[0].outKo : MEAL_KINDS[0].outId, x.b);
+  block(lunchLabel(date, ko), x.l);
+  for (const s of x.sp) if (s.names.length || (s.memo || []).length){ block(s.title, s.names); for (const m of (s.memo || [])) if (m.trim()) L.push("  " + m); }
+  if (x.d.length) block(ko ? MEAL_KINDS[2].outKo : MEAL_KINDS[2].outId, x.d);
+  return L.join("\n");
+}
+async function copyText(s){
+  try{ await navigator.clipboard.writeText(s); toast("복사했습니다"); }
+  catch{ const ta = document.createElement("textarea"); ta.value = s; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast("복사했습니다"); }
+}
+
+/* ---------- 조작 ---------- */
+/* 일별 보기: 구글 시트 "일별"처럼 날짜마다 No · Sarapan · Makan Siang · Makan Malam · 특별 명단 */
+/* 점심 시간: 금요일만 11:45, 그 외 10:30 */
+const LUNCH_TIME = { default: "10:30", 5: "11:45" };
+function lunchTime(date){ return LUNCH_TIME[parseYmd(date).getDay()] || LUNCH_TIME.default; }
+function lunchLabel(date, ko){ return ko ? `* ${lunchTime(date)} 중식` : `* ${lunchTime(date)} mess`; }
+function weekBar(){
+  return `<div class="dailybar">
+    ${[...Array(PLAN_WEEKS)].map((_, i) => { const m = addDays(mealStart, i * 7), e = addDays(m, 6); return `<button class="${+m === +mealWeek ? "primary" : ""}" data-act="${act(() => { mealWeek = addDays(mealStart, i * 7); renderMeal(); })}">${i === 0 ? "이번 주" : i + 1 + "주차"} · ${m.getMonth()+1}/${m.getDate()}–${e.getMonth()+1}/${e.getDate()}</button>`; }).join("")}
+    <span class="spacer"></span>
+    <label class="hidechk"><input type="checkbox" id="dailyLightChk" ${dailyLight ? "checked" : ""}> 밝은 배경(캡처용)</label>
+  </div>`;
+}
+/* 스페셜 보기: 한 주의 스페셜만, 날짜별로 제목 · 명단 · 메뉴 메모 */
+function specialHtml(){
+  const ko = mealLang === "ko";
+  const dates = weekDates().filter(d => !hideDays[parseYmd(d).getDay()]);
+  let h = weekBar() + `<div class="dailygrid spview ${dailyLight ? "light" : ""}">`;
+  for (const date of dates){
+    const d = parseYmd(date), x = mealDays[date] || emptyDay();
+    const sps = x.sp.filter(s => s.names.length || (s.memo || []).some(m => m.trim()));
+    h += `<div class="dcard ${sps.length ? "" : "none"}"><div class="dtitle">${date.slice(5)} ${WD_LONG[d.getDay()]}</div>`;
+    if (!sps.length) h += `<div class="spnone">${ko ? "스페셜 없음" : "Tidak ada"}</div>`;
+    for (const sp of sps){
+      const memo = (sp.memo || []).filter(m => m.trim());
+      h += `<table class="dt"><tr class="hd"><th colspan="2" class="sp">${esc(sp.title)} <span class="cntb">${ko ? `[ ${sp.names.length}명 ]` : `[ ${sp.names.length} Orang ]`}</span></th></tr>`;
+      h += sp.names.map((n, i) => `<tr><td class="no">${i + 1}</td><td>${esc(showName(n))}</td></tr>`).join("");
+      if (memo.length) h += `<tr><td class="no">${ko ? "메뉴" : "Menu"}</td><td class="memo">${memo.map(m => esc(m)).join("<br>")}</td></tr>`;
+      h += `</table>`;
+    }
+    h += `</div>`;
+  }
+  return h + `</div>`;
+}
+function dailyHtml(){
+  const ko = mealLang === "ko";
+  const dates = weekDates().filter(d => !hideDays[parseYmd(d).getDay()]);
+  let h = weekBar() + `<div class="dailygrid ${dailyLight ? "light" : ""}">`;
+  for (const date of dates){
+    const d = parseYmd(date), x = mealDays[date] || emptyDay();
+    const cols = [
+      { t: ko ? "아침" : "Sarapan", n: x.b },
+      { t: ko ? "점심" : "Makan Siang", n: x.l },
+      { t: ko ? "저녁" : "Makan Malam", n: x.d },
+    ];
+    const rows = Math.max(1, ...cols.map(c => c.n.length));
+    h += `<div class="dcard ${date === ymd(todayDate()) ? "tday" : ""}"><div class="dtitle">${date.slice(5)} ${WD_LONG[d.getDay()]}</div><table class="dt">
+      <tr class="orang"><td>${ko ? "인원수" : "Orang"}</td>${cols.map(c => `<td>${c.n.length}</td>`).join("")}</tr>
+      <tr class="hd"><th>No</th>${cols.map(c => `<th class="${c.sp ? "sp" : ""}">${esc(c.t)}</th>`).join("")}</tr>`;
+    for (let r = 0; r < rows; r++) h += `<tr><td class="no">${r + 1}</td>${cols.map(c => `<td>${c.n[r] ? esc(showName(c.n[r])) : ""}</td>`).join("")}</tr>`;
+    h += `</table></div>`;
+  }
+  return h + `</div>`;
+}
+document.addEventListener("change", e => {
+  if (e.target.id === "dailyLightChk"){ dailyLight = e.target.checked; try{ localStorage.setItem("worklog-dailylight", dailyLight ? "1" : "0"); }catch{} renderMeal(); }
+});
+async function moveWeek(i){
+  mealDaily = false;
+  mealWeek = addDays(mealStart, i * 7);
+  mealExtra = { b: new Set(), l: new Set(), d: new Set() };
+  renderMeal();
+}
+function toggleMeal(k, date, n){
+  const x = dayOf(date);
+  const i = x[k].indexOf(n);
+  if (i >= 0) x[k].splice(i, 1);
+  else {
+    // 인원 목록 순서대로 정렬해서 넣기
+    x[k].push(n);
+    const order = nm => { const j = people.findIndex(p => p.nama === nm); return j < 0 ? 9999 : j; };
+    x[k].sort((a, b) => order(a) - order(b));
+  }
+  markDirty(date);
+  renderMeal();
+}
+function toggleWeekdays(k, n){
+  const dates = weekDates().filter(d => { const w = parseYmd(d).getDay(); return w >= 1 && w <= 5; });
+  const allOn = dates.every(d => mealDays[d] && mealDays[d][k].includes(n));
+  for (const d of dates){
+    const x = dayOf(d), has = x[k].includes(n);
+    if (allOn && has) x[k].splice(x[k].indexOf(n), 1);
+    if (!allOn && !has){ x[k].push(n); }
+    const order = nm => { const j = people.findIndex(p => p.nama === nm); return j < 0 ? 9999 : j; };
+    x[k].sort((a, b) => order(a) - order(b));
+    markDirty(d);
+  }
+  renderMeal();
+}
+async function copyPrevWeek(){
+  const dates = weekDates();
+  const has = dates.some(d => mealDays[d] && (mealDays[d].b.length || mealDays[d].l.length || mealDays[d].d.length || mealDays[d].sp.length));
+  if (has && !confirm("이 주에 이미 입력된 내용이 있습니다. 앞 주 내용으로 덮어쓸까요?")) return;
+  for (const d of dates){
+    const prev = mealDays[ymd(addDays(parseYmd(d), -7))];
+    mealDays[d] = prev ? JSON.parse(JSON.stringify(prev)) : emptyDay();
+    markDirty(d);
+  }
+  renderMeal();
+  toast("앞 주 내용을 복사했습니다");
+}
+function editSpecial(date, idx){
+  const x = dayOf(date);
+  const sp = idx >= 0 ? x.sp[idx] : { title: "", names: [], memo: [] };
+  document.getElementById("mdMemo").value = (sp.memo || []).join("\n");
+  const dlg = document.getElementById("mealDlg");
+  const names = [...people.map(p => p.nama), ...sp.names.filter(n => !personBy(n))];
+  document.getElementById("mdTitle").textContent = `${date.slice(5)} (${wd(parseYmd(date))}) 특별 ${idx >= 0 ? "편집" : "추가"}`;
+  document.getElementById("mdName").value = sp.title;
+  document.getElementById("mdList").innerHTML = GROUPS.map(g => {
+    const ps = people.filter(p => p.group === g);
+    return ps.length ? `<div class="group">${g}</div>` + ps.map(p => `<label><input type="checkbox" value="${esc(p.nama)}" ${sp.names.includes(p.nama) ? "checked" : ""}> ${esc(p.nama)}${p.ko && p.ko !== p.nama ? ` <small>${esc(p.ko)}</small>` : ""}${p.memo ? ` <small>(${esc(p.memo)})</small>` : ""}</label>`).join("") : "";
+  }).join("") + sp.names.filter(n => !personBy(n)).map(n => `<label><input type="checkbox" value="${esc(n)}" checked> ${esc(n)}</label>`).join("");
+  document.getElementById("mdDelete").hidden = idx < 0;
+  document.getElementById("mdSave").onclick = () => {
+    const title = document.getElementById("mdName").value.trim() || "특별";
+    const picked = [...document.querySelectorAll("#mdList input:checked")].map(i => i.value);
+    const ordered = names.filter(n => picked.includes(n));
+    const memo = document.getElementById("mdMemo").value.replace(/\r/g, "").split("\n").map(m => m.replace(/\s+$/, "")).filter(m => m.trim());
+    if (idx >= 0) x.sp[idx] = { title, names: ordered, memo }; else x.sp.push({ title, names: ordered, memo });
+    dlg.close(); markDirty(date); renderMeal();
+  };
+  document.getElementById("mdDelete").onclick = () => { if (!confirm("이 특별 항목을 삭제할까요?")) return; x.sp.splice(idx, 1); dlg.close(); markDirty(date); renderMeal(); };
+  dlg.showModal();
+}
+async function toggleHide(p, k){
+  if (p.hide.has(k)) p.hide.delete(k); else p.hide.add(k);
+  renderMeal();
+  await savePeople();
+}
+async function addPerson(){
+  const g = document.getElementById("ppG").value, n = document.getElementById("ppN").value.trim(), k = document.getElementById("ppK").value.trim(), m = document.getElementById("ppM").value.trim();
+  if (!n){ toast("Nama를 입력해 주세요"); return; }
+  if (personBy(n)){ toast("같은 Nama가 이미 있습니다"); return; }
+  people.push({ group: g, nama: n, ko: k, memo: m, hide: new Set() });
+  await savePeople(); renderMeal();
+}
+function editPerson(p){
+  openDialog("인원 편집 — 구분 | Nama | 성함 | 메모", [p.group, p.nama, p.ko, p.memo].join(" | "), async (val) => {
+    const c = val.split("|").map(s => s.trim());
+    if (!c[1]){ toast("Nama가 비어 있습니다"); return; }
+    const oldN = p.nama;
+    p.group = GROUPS.includes(c[0]) ? c[0] : p.group; p.nama = c[1]; p.ko = c[2] || ""; p.memo = c[3] || "";
+    await savePeople();
+    if (oldN !== p.nama) toast("Nama를 바꿨습니다. 이미 기록된 날짜의 이름은 그대로입니다.");
+    renderMeal();
+  }, async () => delPerson(p));
+}
+async function delPerson(p){
+  if (!confirm(`${p.nama} (${p.ko}) 를 인원 목록에서 삭제할까요?\n이미 기록된 식수 내역은 그대로 남습니다.`)) return;
+  people = people.filter(x => x !== p);
+  await savePeople(); renderMeal();
+}
+document.addEventListener("click", e => {
+  const c = e.target.closest && e.target.closest("td.mc");
+  if (c){ toggleMeal(c.dataset.m, c.dataset.d, c.dataset.n); return; }
+  const r = e.target.closest && e.target.closest("td[data-mrow]");
+  if (r && !e.target.closest("button")) toggleWeekdays(r.dataset.mrow, r.dataset.n);
+});
+document.addEventListener("change", e => {
+  const hd = e.target.closest && e.target.closest("input[data-hideday]");
+  if (hd){ setHideDay(+hd.dataset.hideday, hd.checked); return; }
+  const s = e.target.closest && e.target.closest("select[data-addmeal]");
+  if (s && s.value){ mealExtra[s.dataset.addmeal].add(s.value); renderMeal(); }
+});
+
+/* ---------- 인원 순서 드래그 ---------- */
+let dragName = null;
+document.addEventListener("dragstart", e => {
+  const tr = e.target.closest && e.target.closest("#mealView tr[data-drag]");
+  if (!tr) return;
+  dragName = tr.dataset.drag;
+  e.dataTransfer.effectAllowed = "move";
+  try{ e.dataTransfer.setData("text/plain", dragName); }catch{}
+  tr.classList.add("dragging");
+});
+document.addEventListener("dragover", e => {
+  if (!dragName) return;
+  const tr = e.target.closest && e.target.closest("#mealView tr[data-drag]");
+  document.querySelectorAll("#mealView tr.dropbefore, #mealView tr.dropafter").forEach(x => x.classList.remove("dropbefore", "dropafter"));
+  if (!tr || tr.dataset.drag === dragName) return;
+  e.preventDefault();
+  const r = tr.getBoundingClientRect();
+  tr.classList.add(e.clientY < r.top + r.height / 2 ? "dropbefore" : "dropafter");
+});
+document.addEventListener("dragend", () => {
+  dragName = null;
+  document.querySelectorAll("#mealView tr.dragging, #mealView tr.dropbefore, #mealView tr.dropafter").forEach(x => x.classList.remove("dragging", "dropbefore", "dropafter"));
+});
+document.addEventListener("drop", async e => {
+  const tr = e.target.closest && e.target.closest("#mealView tr[data-drag]");
+  if (!dragName || !tr) return;
+  e.preventDefault();
+  const before = tr.classList.contains("dropbefore");
+  const from = people.findIndex(p => p.nama === dragName);
+  const target = tr.dataset.drag;
+  dragName = null;
+  if (from < 0 || target === people[from].nama) return renderMeal();
+  const [moved] = people.splice(from, 1);
+  let to = people.findIndex(p => p.nama === target);
+  if (to < 0) { people.splice(from, 0, moved); return renderMeal(); }
+  if (!before) to++;
+  people.splice(to, 0, moved);
+  // 구분(VVIP/직원/손님)이 다르면 파일에서는 구분별로 묶이므로 그 구분 안에서의 순서로 저장됨
+  people = GROUPS.flatMap(g => people.filter(p => p.group === g));
+  // 식수 기록 안의 이름 순서도 새 순서로 맞춘다 (전달용 텍스트 순서)
+  const order = nm => { const j = people.findIndex(p => p.nama === nm); return j < 0 ? 9999 : j; };
+  for (const [d, x] of Object.entries(mealDays)){
+    let changed = false;
+    for (const k of ["b","l","d"]){ const before = x[k].join("|"); x[k].sort((a, b) => order(a) - order(b)); if (x[k].join("|") !== before) changed = true; }
+    for (const sp of x.sp){ const b2 = sp.names.join("|"); sp.names.sort((a, b) => order(a) - order(b)); if (sp.names.join("|") !== b2) changed = true; }
+    if (changed) dirtyDays.add(d);
+  }
+  renderMeal();
+  await savePeople();
+  if (dirtyDays.size){ clearTimeout(mealSaveT); await flushMeals(); }
+});
+
+/* ---------- 탭 ---------- */
+let curTab = "journal";
+try{ curTab = localStorage.getItem("worklog-tab") || "journal"; }catch{}
+function showTab(t){
+  curTab = t;
+  try{ localStorage.setItem("worklog-tab", t); }catch{}
+  document.getElementById("main").hidden = t !== "journal";
+  document.getElementById("mealView").hidden = t !== "meal";
+  document.getElementById("memoView").hidden = t !== "memo";
+  document.getElementById("pdfView").hidden = t !== "pdf";
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  if (t === "meal") renderMeal();
+  if (t === "pdf") loadPdfList();
+  if (t === "memo") loadMemos();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+window.addEventListener("beforeunload", e => { if (dirtyDays.size){ flushMeals(); e.preventDefault(); e.returnValue = ""; } });
+
+
+/* ========= 링크된 페이지: 앱 안에서 열기·편집·새로 만들기 ========= */
+/* 볼트 전체의 .md 목록 (링크를 옵시디언처럼 볼트 어디서든 찾기 위함) */
+let vIndex = null, vIndexAt = 0, vIndexJob = null;
+const NON_MD_EXT = /\.(png|jpe?g|gif|webp|svg|pdf|mp4|mov|mp3|m4a|xlsx?|docx?|pptx?|csv|zip|canvas|base)$/i;
+function cleanTarget(t){
+  t = (t || "").split("|")[0].split("#")[0].trim();
+  if (NON_MD_EXT.test(t)) return "";
+  return t.replace(/\.md$/i, "");
+}
+const nfc = s => s.normalize("NFC").toLowerCase();
+function buildIndex(){
+  if (vIndexJob) return vIndexJob;
+  vIndexJob = (async () => {
+    const idx = { files: [], dirs: new Map(), assets: new Map() };
+    async function walk(d, p, depth){
+      idx.dirs.set(p.replace(/\/$/, ""), d);
+      if (depth > 10) return;
+      const subs = [];
+      for await (const [n, h] of d.entries()){
+        if (n.startsWith(".")) continue;
+        if (h.kind === "directory") subs.push([n, h]);
+        else if (/\.md$/i.test(n)) idx.files.push({ dir: d, name: n, path: p + n, base: nfc(n.slice(0, -3)), lp: nfc(p + n.slice(0, -3)) });
+        else if (/\.(png|jpe?g|gif|webp|svg|bmp|heic)$/i.test(n)){ const k = nfc(n); if (!idx.assets.has(k)) idx.assets.set(k, { dir: d, name: n, path: p + n }); }
+      }
+      for (const [n, h] of subs) await walk(h, p + n + "/", depth + 1);
+    }
+    await walk(rootHandle, rootPrefix, 0);
+    vIndex = idx; vIndexAt = Date.now(); vIndexJob = null;
+    return idx;
+  })().catch(e => { vIndexJob = null; throw e; });
+  return vIndexJob;
+}
+const dirOf = path => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+function rankIn(idx, target, from){
+  const t = nfc(target);
+  const c = t.includes("/") ? idx.files.filter(f => f.lp === t || f.lp.endsWith("/" + t)) : idx.files.filter(f => f.base === t);
+  if (!c.length) return null;
+  const fd = from ? dirOf(from) : "";
+  const r = f => (fd && dirOf(f.path) === fd) ? 0 : f.path.startsWith(MAIN_DIR + "/") || rootPrefix ? 1 : /\/Old\//.test(f.path) ? 3 : 2;
+  c.sort((a, b) => r(a) - r(b) || a.path.length - b.path.length);
+  const f = c[0];
+  return { dir: f.dir, name: f.name, path: f.path };
+}
+async function findInIndex(target, from){
+  try{
+    if (!vIndex) await buildIndex();
+    let f = rankIn(vIndex, target, from);
+    if (!f && Date.now() - vIndexAt > 5000){ await buildIndex(); f = rankIn(vIndex, target, from); }  // 옵시디언에서 새로 만든 파일 반영
+    return f;
+  }catch(e){ console.warn(e); return null; }
+}
+/* 본문 범위: 앞의 속성(---) 다음부터, 맨 끝 줄이 --- 이면 그 앞까지 (가운데 --- 아래 내용도 포함) */
+function contentEnd(lines){
+  for (let i = lines.length - 1; i >= fmEnd(lines); i--){
+    if (isBlank(lines[i])) continue;
+    return isRule(lines[i]) ? i : lines.length;
+  }
+  return lines.length;
+}
+
+const pageSpecs = {};   // "pg:경로" -> {dir,name,path}
+let pageKey = null, pageStack = [], pageMode = "view", pageEditOrig = null;
+const pageOpen = () => document.getElementById("pageDlg").open;
+
+async function openPageLink(target, from){
+  const raw = (target || "").split("|")[0].split("#")[0].trim();
+  if (NON_MD_EXT.test(raw)){ openInObsidian(raw); return; }
+  setStatus("페이지 찾는 중…");
+  const f = await resolveLink(target, from);
+  setStatus("");
+  if (!f){
+    const name = cleanTarget(target).split("/").pop();
+    if (confirm(`"${name}" 페이지가 아직 없습니다. 새로 만들까요?`)){
+      const dirHint = cleanTarget(target).includes("/") ? dirOf(cleanTarget(target)) : (from ? dirOf(from) : "");
+      openNewPage({ title: name, folder: dirHint });
+    }
+    return;
+  }
+  await openPageSpec(f, true);
+}
+async function openPageSpec(f, push){
+  const key = "pg:" + f.path;
+  pageSpecs[key] = f; files[key] = f;
+  await loadKey(key);
+  if (push && pageStack[pageStack.length - 1] !== key) pageStack.push(key);
+  pageKey = key; pageMode = "view";
+  const d = document.getElementById("pageDlg");
+  if (!d.open) d.showModal();
+  renderPage();
+}
+function pageBodyRange(lines){ return [fmEnd(lines), contentEnd(lines)]; }
+function renderPage(){
+  const key = pageKey, f = files[key], d = data[key];
+  if (!f || !d) return;
+  actions = actions || {};
+  const title = f.name.replace(/\.md$/i, "");
+  document.getElementById("pgTitle").textContent = title;
+  document.getElementById("pgPath").textContent = f.path;
+  document.getElementById("pgObs").href = obsLink(f.path.replace(/\.md$/i, ""));
+  document.getElementById("pgBack").hidden = pageStack.length <= 1;
+  document.getElementById("pgEdit").textContent = pageMode === "edit" ? "저장 (⌘↵)" : "전체 편집";
+  document.getElementById("pgEdit").classList.toggle("primary", pageMode === "edit");
+  document.getElementById("pgNew").hidden = pageMode === "edit";
+  const body = document.getElementById("pgBody");
+  body.dataset.from = f.path;
+  if (d.missing){ body.innerHTML = `<div class="warnbox">파일을 읽지 못했습니다.</div>`; return; }
+  const [s, e] = pageBodyRange(d.lines);
+  if (pageMode === "edit"){
+    pageEditOrig = d.lines.slice(s, e).join("\n");
+    body.innerHTML = `<textarea id="pgText" spellcheck="false"></textarea><div class="note">맨 위 속성(noteID 등)과 맨 끝 --- 는 그대로 둡니다. Tab 키로 들여쓰기. Esc 또는 "닫기"는 저장하지 않고 나갑니다.</div>`;
+    const ta = document.getElementById("pgText");
+    ta.value = pageEditOrig;
+    ta.addEventListener("keydown", ev => {
+      if (ev.key === "Tab"){ ev.preventDefault(); const a = ta.selectionStart, b = ta.selectionEnd;
+        if (ev.shiftKey){ const ls = ta.value.lastIndexOf("\n", a - 1) + 1; if (ta.value[ls] === "\t"){ ta.value = ta.value.slice(0, ls) + ta.value.slice(ls + 1); ta.setSelectionRange(Math.max(a - 1, ls), Math.max(b - 1, ls)); } }
+        else ta.setRangeText("\t", a, b, "end"); }
+      if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)){ ev.preventDefault(); savePageEdit(); }
+    });
+    ta.focus();
+    return;
+  }
+  const blocks = paraBlocks(d.lines, s, e);
+  let h = "";
+  for (const b of blocks){
+    if (b.heading !== undefined){ h += `<div class="group">${inline(b.heading)}</div>`; continue; }
+    h += `<div class="card"><div class="head">${inline(b.head)}</div>${childrenHtml(b.rest)}
+      <div class="acts">${btn("편집", () => editBlock(key, b.raw, title + " 편집", null, true))}${btn("삭제", () => delBlock(key, b.raw, true), "danger")}</div></div>`;
+  }
+  if (!blocks.length) h += `<div class="empty">내용이 없습니다. 아래에 입력하거나 "전체 편집"을 누르세요.</div>`;
+  setTimeout(() => hydrateEmbeds(document.getElementById("pgBody"), f.path), 0);
+  h += addRow("이 페이지에 추가 (Enter)", v => mutate(key, lines => { const [a, z] = pageBodyRange(lines); insertAfterContent(lines, a, z, (a === z || lines.slice(a, z).every(isBlank)) ? v.split("\n") : ["", ...v.split("\n")]); }));
+  body.innerHTML = h;
+}
+async function savePageEdit(){
+  const ta = document.getElementById("pgText");
+  if (!ta) return;
+  const v = ta.value.replace(/\r\n/g, "\n");
+  const key = pageKey, orig = pageEditOrig;
+  pageMode = "view";
+  if (v === orig){ renderPage(); return; }
+  await mutate(key, lines => {
+    const [s, e] = pageBodyRange(lines);
+    if (lines.slice(s, e).join("\n") !== orig) return false;
+    lines.splice(s, e - s, ...v.split("\n"));
+  });
+}
+function closePage(){
+  const ta = document.getElementById("pgText");
+  if (pageMode === "edit" && ta && ta.value !== pageEditOrig && !confirm("저장하지 않은 변경이 있습니다. 버리고 닫을까요?")) return false;
+  pageMode = "view"; pageStack = []; pageKey = null;
+  document.getElementById("pageDlg").close();
+  for (const k of Object.keys(pageSpecs)){ delete pageSpecs[k]; delete files[k]; delete data[k]; }
+  if (curTab === "memo") loadMemos();
+  return true;
+}
+document.getElementById("pgClose").onclick = () => closePage();
+document.getElementById("pageDlg").addEventListener("cancel", e => { e.preventDefault(); if (pageMode === "edit"){ const ta = document.getElementById("pgText"); if (ta && ta.value !== pageEditOrig && !confirm("저장하지 않은 변경을 버릴까요?")) return; pageMode = "view"; renderPage(); return; } closePage(); });
+document.getElementById("pgEdit").onclick = () => { if (pageMode === "edit") savePageEdit(); else { pageMode = "edit"; renderPage(); } };
+document.getElementById("pgBack").onclick = async () => {
+  if (pageMode === "edit"){ const ta = document.getElementById("pgText"); if (ta && ta.value !== pageEditOrig && !confirm("저장하지 않은 변경을 버릴까요?")) return; }
+  pageStack.pop();
+  const k = pageStack[pageStack.length - 1];
+  if (k && pageSpecs[k]) await openPageSpec(pageSpecs[k], false);
+};
+document.getElementById("pgNew").onclick = () => openNewPage({ linkInto: pageKey });
+
+/* 새 페이지 만들기: 파일 생성(템플릿의 속성 사용) + 지금 보던 목록에 [[제목]] 추가 + 바로 열기 */
+const newPgDefault = () => MAIN_DIR + "/업무일지 구성품";
+let newPgOpts = null;
+async function openNewPage(opts){
+  newPgOpts = opts || {};
+  try{ await buildIndex(); }catch(e){ toast("폴더 목록을 읽지 못했습니다"); return; }
+  const dirs = [...vIndex.dirs.keys()].filter(p => !/(^|\/)Old(\/|$)/.test(p) && !/(^|\/)Excalidraw(\/|$)/.test(p)).sort((a, b) => a.localeCompare(b, "ko"));
+  let last = ""; try{ last = localStorage.getItem("worklog-newpage-dir") || ""; }catch{}
+  const lk = newPgOpts.linkInto && files[newPgOpts.linkInto];
+  const want = [newPgOpts.folder, lk && newPgOpts.linkInto.startsWith("pg:") ? dirOf(lk.path) : "", last, newPgDefault(), MAIN_DIR].find(x => x !== undefined && x !== "" && vIndex.dirs.has(x)) || "";
+  document.getElementById("npDir").innerHTML = dirs.map(p => `<option value="${esc(p)}" ${p === want ? "selected" : ""}>${esc(p || vaultName + " (볼트 맨 위)")}</option>`).join("");
+  document.getElementById("npTitle").value = newPgOpts.title || "";
+  document.getElementById("npBody").value = "";
+  const where = !newPgOpts.linkInto ? "" : newPgOpts.linkInto.startsWith("pg:") ? lk.name.replace(/\.md$/i, "") : titleOf(newPgOpts.linkInto);
+  document.getElementById("npNote").textContent = where ? `만들면 "${where}"에 [[제목]] 링크가 한 줄 추가되고, 새 페이지가 바로 열립니다.` : "만들면 새 페이지가 바로 열립니다.";
+  document.getElementById("newPgDlg").showModal();
+  document.getElementById("npTitle").focus();
+}
+document.getElementById("npCancel").onclick = () => document.getElementById("newPgDlg").close();
+document.getElementById("npTitle").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); document.getElementById("npSave").click(); } });
+document.getElementById("npSave").onclick = async () => {
+  const title = document.getElementById("npTitle").value.trim().normalize("NFC");
+  const folder = document.getElementById("npDir").value;
+  const first = document.getElementById("npBody").value.replace(/\r\n/g, "\n").replace(/\s+$/, "");
+  if (!title){ toast("제목을 입력하세요"); return; }
+  if (/[\\/:*?"<>|#^\[\]]/.test(title) || title.startsWith(".")){ toast('제목에 \\ / : * ? " < > | # ^ [ ] 는 쓸 수 없습니다'); return; }
+  try{ localStorage.setItem("worklog-newpage-dir", folder); }catch{}
+  const opts = newPgOpts || {};
+  document.getElementById("newPgDlg").close();
+  try{
+    await buildIndex();
+    let f = rankIn(vIndex, title, "");
+    if (f) toast("같은 이름의 페이지가 이미 있어 그 페이지를 연결합니다");
+    else {
+      const dir = vIndex.dirs.get(folder);
+      if (!dir) throw new Error("폴더를 찾지 못했습니다: " + folder);
+      const name = title + ".md";
+      if (await hasFile(dir, name)) throw new Error("같은 이름의 파일이 있습니다");
+      const fm = await newPageFrontmatter();
+      const text = [...fm, "", ...(first ? first.split("\n") : []), "", "", "---"].join("\n").replace(/\n{4,}---$/, "\n\n\n---");
+      const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await w.write(text); await w.close();
+      const path = (folder ? folder + "/" : "") + name;
+      vIndex.files.push({ dir, name, path, base: nfc(title), lp: nfc(path.slice(0, -3)) });
+      resolveCache.clear();
+      f = { dir, name, path };
+      setStatus("새 페이지 만듦 " + timeNow());
+    }
+    if (opts.linkInto) await addLinkInto(opts.linkInto, `[[${title}]]`);
+    await openPageSpec(f, true);
+  }catch(e){ console.error(e); toast("새 페이지를 만들지 못했습니다: " + e.message); }
+};
+async function newPageFrontmatter(){
+  // 템플릿 "템플릿 0"의 속성을 그대로 쓴다. 없으면 기준 노트의 속성.
+  const tryRead = async f => { try{ return await (await (await f.dir.getFileHandle(f.name)).getFile()).text(); }catch{ return null; } };
+  let t = null;
+  const tf = rankIn(vIndex, "템플릿 0", "");
+  if (tf) t = await tryRead(tf);
+  if (!t) t = await (await (await mainDir.getFileHandle(MAIN_NAME)).getFile()).text();
+  const L = t.split(/\r?\n/), e = fmEnd(L);
+  return e ? L.slice(0, e) : [];
+}
+function addLinkInto(key, link){
+  if (key === "todo") return addTodo(link);
+  if (key === "idea") return addIdea(link);
+  return mutate(key, lines => { const s = fmEnd(lines), z = contentEnd(lines); insertAfterContent(lines, s, z, lines.slice(s, z).every(isBlank) ? [link] : ["", link]); });
+}
+
+
+/* ========= PDF 탭: 볼트 맨 위 "pdf" 폴더(하위 폴더 포함)의 PDF를 골라 보기 ========= */
+const PDF_DIR = "pdf";
+let pdfFiles = [], pdfCur = null, pdfUrl = null, pdfQuery = "", pdfDirName = PDF_DIR;
+try{ pdfCur = localStorage.getItem("worklog-pdf") || null; }catch{}
+async function loadPdfList(){
+  loadHtmlList().then(() => { if (pdfCur && pdfCur.startsWith("h:") && !document.querySelector("#pdfFrameWrap iframe")){ const it = htmlItems.find(x => "h:" + x.path === pdfCur); if (it) openHtml(it); } });
+  const box = document.getElementById("pdfList");
+  if (rootPrefix){ box.innerHTML = `<div class="empty">볼트 맨 위 폴더(IOS)를 연결해야 pdf 폴더를 볼 수 있습니다. 오른쪽 위 「폴더 변경」에서 볼트 폴더를 골라 주세요.</div>`; return; }
+  let dir = null;
+  // pdf 폴더: 기준 폴더 안(예: 0. 메인/자료/pdf) 먼저, 없으면 볼트 맨 위
+  { const f = await findSubDir(mainDir, PDF_DIR); if (f){ dir = f.dir; pdfDirName = mainPrefix() + f.path; } }
+  if (!dir) for await (const [n, h] of rootHandle.entries()) if (h.kind === "directory" && n.normalize("NFC").toLowerCase() === PDF_DIR){ dir = h; pdfDirName = n; break; }
+  if (!dir){ pdfFiles = []; box.innerHTML = `<div class="empty">볼트 맨 위에 <b>pdf</b> 폴더가 없습니다. 폴더를 만들고 PDF를 넣은 뒤 새로고침을 누르세요.</div>`; document.getElementById("pdfCnt").textContent = ""; return; }
+  const out = [];
+  async function walk(d, p, depth){
+    for await (const [n, h] of d.entries()){
+      if (n.startsWith(".")) continue;
+      if (h.kind === "directory"){ if (depth < 6) await walk(h, p + n + "/", depth + 1); }
+      else if (/\.pdf$/i.test(n)) out.push({ h, name: n.normalize("NFC"), folder: p.replace(/\/$/, "").normalize("NFC"), path: (p + n).normalize("NFC") });
+    }
+  }
+  await walk(dir, "", 0);
+  out.sort((a, b) => a.folder.localeCompare(b.folder, "ko") || a.name.localeCompare(b.name, "ko", { numeric: true }));
+  pdfFiles = out;
+  renderPdfList();
+  if ((!HOST || HOST.web) && pdfCur && !document.querySelector("#pdfFrameWrap iframe")){ const f = pdfFiles.find(x => x.path === pdfCur); if (f) openPdf(f); }
+  if (HOST && !HOST.web && !document.querySelector("#pdfFrameWrap iframe")) document.getElementById("pdfFrameWrap").innerHTML = `<div class="empty" style="padding:20px">PDF를 누르면 옵시디언의 새 탭에서 열립니다. HTML은 이 자리에 열립니다.</div>`;
+}
+function renderPdfList(){
+  const box = document.getElementById("pdfList");
+  const q = pdfQuery.trim().toLowerCase();
+  const list = q ? pdfFiles.filter(f => f.path.toLowerCase().includes(q)) : pdfFiles;
+  document.getElementById("pdfCnt").textContent = `${pdfFiles.length}개`;
+  let h = "", last = null;
+  for (const f of list){
+    if (f.folder !== last){ if (f.folder) h += `<div class="pg">📁 ${esc(f.folder)}</div>`; last = f.folder; }
+    h += `<div class="hrow"><button class="pf ${f.path === pdfCur ? "on" : ""}" data-pdf="${esc(f.path)}">${esc(f.name.replace(/\.pdf$/i, ""))}</button><button class="hx" data-pnew="${esc(f.path)}">새탭</button></div>`;
+  }
+  box.innerHTML = h || `<div class="empty">${q ? "검색 결과가 없습니다." : "pdf 폴더에 PDF 파일이 없습니다."}</div>`;
+}
+async function openPdf(f){
+  if (HOST && !HOST.web){
+    /* 옵시디언 안에서는 옵시디언의 PDF 보기로 연다 (아이패드에서도 모든 쪽이 보임) */
+    pdfCur = f.path; try{ localStorage.setItem("worklog-pdf", f.path); }catch{}
+    document.querySelectorAll("#pdfList .pf").forEach(b => b.classList.toggle("on", b.dataset.pdf === f.path));
+    HOST.openFile(pdfDirName + "/" + f.path);
+    return;
+  }
+  try{
+    const file = await f.h.getFile();
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+    pdfUrl = URL.createObjectURL(new Blob([await file.arrayBuffer()], { type: "application/pdf" }));
+    pdfCur = f.path; try{ localStorage.setItem("worklog-pdf", f.path); }catch{}
+    document.getElementById("pdfFrameWrap").innerHTML = `<iframe src="${pdfUrl}" title="${esc(f.name)}"></iframe>`;
+    document.getElementById("pdfName").textContent = f.path;
+    document.getElementById("pdfNewTab").hidden = false; document.getElementById("pdfNewTab").dataset.src = pdfUrl;
+    renderHtmlList();
+    document.querySelectorAll("#pdfList .pf").forEach(b => b.classList.toggle("on", b.dataset.pdf === f.path));
+  }catch(e){ toast("PDF를 열지 못했습니다: " + e.message); }
+}
+document.getElementById("pdfList").addEventListener("click", e => {
+  const nb = e.target.closest("[data-pnew]");
+  if (nb && HOST && !HOST.web){ const f = pdfFiles.find(x => x.path === nb.dataset.pnew); if (f) HOST.openFile(pdfDirName + "/" + f.path); return; }
+  if (nb){ const f = pdfFiles.find(x => x.path === nb.dataset.pnew); if (f) openInNewTab(async () => URL.createObjectURL(new Blob([await (await f.h.getFile()).arrayBuffer()], { type: "application/pdf" }))); return; }
+  const b = e.target.closest(".pf"); if (!b) return;
+  const f = pdfFiles.find(x => x.path === b.dataset.pdf); if (f) openPdf(f);
+});
+document.getElementById("pdfSearch").addEventListener("input", e => { pdfQuery = e.target.value; renderPdfList(); renderHtmlList(); });
+document.getElementById("pdfReload").onclick = () => loadPdfList();
+document.getElementById("pdfNewTab").onclick = e => { const s = e.currentTarget.dataset.src || pdfUrl; if (s) window.open(s, "_blank"); };
+
+/* ========= HTML 바로가기: 경로 목록은 볼트의 md 파일에 저장 =========
+   0-0. 업무일지/0-0-7 반복/HTML 목록.md — 속성 아래 한 줄에 하나: "이름 | 경로"
+   경로: /Users/... 같은 전체 경로(file://로 열기) 또는 볼트 기준 경로(볼트에서 읽어 열기) */
+const HTML_LIST_DIR = "0-0-7 반복", HTML_LIST_NAME = "HTML 목록.md";
+let htmlItems = [], htmlEditIdx = -1;
+async function htmlListFile(create){
+  const f = await findDataFile(HTML_LIST_NAME, "data");
+  if (f) return f.dir.getFileHandle(f.name);
+  if (!create) return null;
+  return (await dirFor("data", true)).getFileHandle(HTML_LIST_NAME, { create: true });
+}
+function parseHtmlList(text){
+  const L = text.split(/\r?\n/), out = [];
+  for (let i = fmEnd(L); i < L.length; i++){
+    const l = L[i].trim();
+    if (!l || isRule(l) || isHeading(l)) continue;
+    const t = l.replace(/^[-*]\s+/, "");
+    const k = t.indexOf(" | ");
+    const path = (k >= 0 ? t.slice(k + 3) : t).trim().replace(/^["']|["']$/g, "");
+    const name = k >= 0 ? t.slice(0, k).trim() : path.split("/").pop().replace(/\.html?$/i, "");
+    out.push({ line: i, raw: L[i], name, path });
+  }
+  return out;
+}
+async function loadHtmlList(){
+  try{
+    const fh = await htmlListFile(false);
+    htmlItems = fh ? parseHtmlList(await (await fh.getFile()).text()) : [];
+  }catch(e){ console.warn(e); htmlItems = []; }
+  renderHtmlList();
+}
+function renderHtmlList(){
+  const q = pdfQuery.trim().toLowerCase();
+  const list = htmlItems.map((it, i) => ({ ...it, i })).filter(it => !q || (it.name + " " + it.path).toLowerCase().includes(q));
+  document.getElementById("htmlCnt").textContent = htmlItems.length ? `${htmlItems.length}개` : "";
+  document.getElementById("htmlList").innerHTML = list.map(it => `<div class="hrow"><button class="pf ${"h:" + it.path === pdfCur ? "on" : ""}" data-html="${it.i}" title="${esc(it.path)}">${esc(it.name)}</button><button class="hx" data-hnew="${it.i}">새탭</button><button class="hx" data-hedit="${it.i}">편집</button><button class="hx danger" data-hdel="${it.i}">삭제</button></div>`).join("")
+    || `<div class="empty" style="font-size:12px">${q ? "검색 결과가 없습니다." : "「+ 추가」로 HTML 파일 경로를 등록하세요."}</div>`;
+}
+/* md 파일을 디스크에서 다시 읽어 고친 뒤 저장 */
+async function editHtmlList(fn){
+  try{
+    const fh = await htmlListFile(true);
+    let text = await (await fh.getFile()).text();
+    if (!text.trim()){ if (!vIndex) await buildIndex(); text = [...(await newPageFrontmatter()), ""].join("\n"); }
+    const eol = text.includes("\r\n") ? "\r\n" : "\n";
+    const L = text.split(/\r?\n/);
+    if (fn(L) === false){ toast("목록이 다른 곳에서 바뀌어 다시 읽었습니다. 한 번 더 시도해 주세요."); await loadHtmlList(); return false; }
+    const out = L.join(eol);
+    if (out !== text){ const w = await fh.createWritable(); await w.write(out); await w.close(); }
+    await loadHtmlList(); setStatus("HTML 목록 저장 " + timeNow());
+    return true;
+  }catch(e){ toast("HTML 목록을 저장하지 못했습니다: " + e.message); return false; }
+}
+function htmlLine(name, path){ return `${name.replace(/\s*\|\s*/g, " ")} | ${path}`; }
+function cleanPath(p){
+  p = p.trim().replace(/^["']|["']$/g, "");
+  if (/^file:\/\//i.test(p)) p = decodeURI(p.replace(/^file:\/\//i, ""));
+  return p;
+}
+function showHtmlForm(idx){
+  htmlEditIdx = idx;
+  const it = idx >= 0 ? htmlItems[idx] : null;
+  document.getElementById("htmlName").value = it ? it.name : "";
+  document.getElementById("htmlPath").value = it ? it.path : "";
+  document.getElementById("htmlSave").textContent = it ? "수정" : "저장";
+  document.getElementById("htmlAdd").hidden = false;
+  document.getElementById(it ? "htmlName" : "htmlPath").focus();
+}
+document.getElementById("htmlAddBtn").onclick = () => showHtmlForm(-1);
+document.getElementById("htmlCancel").onclick = () => { document.getElementById("htmlAdd").hidden = true; };
+document.getElementById("htmlSave").onclick = async () => {
+  const path = cleanPath(document.getElementById("htmlPath").value);
+  if (!path){ toast("경로를 입력하세요"); return; }
+  if (path.startsWith("~")){ toast("~ 대신 /Users/사용자이름/… 전체 경로를 넣어 주세요 (Finder에서 ⌥⌘C)"); return; }
+  const name = document.getElementById("htmlName").value.trim() || path.split("/").pop().replace(/\.html?$/i, "");
+  const line = htmlLine(name, path);
+  const old = htmlEditIdx >= 0 ? htmlItems[htmlEditIdx] : null;
+  const ok = await editHtmlList(L => {
+    if (old){ if (L[old.line] !== old.raw) return false; L[old.line] = line; return; }
+    let at = L.length; while (at > fmEnd(L) && (isBlank(L[at - 1]) || isRule(L[at - 1]))) at--;
+    L.splice(at, 0, line);
+  });
+  if (ok) document.getElementById("htmlAdd").hidden = true;
+};
+async function openHtml(it){
+  const wrap = document.getElementById("pdfFrameWrap");
+  let src;
+  try{ src = await htmlSrc(it); }catch(e){ toast(e && /맥 경로/.test(e.message) ? e.message : "파일을 찾지 못했습니다: " + it.path); return; }
+  if (src.startsWith("blob:")){ if (pdfUrl) URL.revokeObjectURL(pdfUrl); pdfUrl = src; }
+  pdfCur = "h:" + it.path; try{ localStorage.setItem("worklog-pdf", pdfCur); }catch{}
+  wrap.innerHTML = `<iframe src="${esc(src)}" title="${esc(it.name)}"></iframe>`;
+  document.getElementById("pdfName").textContent = it.name + "  ·  " + it.path;
+  const nt = document.getElementById("pdfNewTab"); nt.hidden = false; nt.dataset.src = src;
+  document.querySelectorAll("#pdfList .pf").forEach(b => b.classList.remove("on"));
+  renderHtmlList();
+}
+document.getElementById("htmlList").addEventListener("click", async e => {
+  const o = e.target.closest("[data-html]"), ed = e.target.closest("[data-hedit]"), dl = e.target.closest("[data-hdel]");
+  const nw = e.target.closest("[data-hnew]");
+  if (nw){ const it = htmlItems[+nw.dataset.hnew]; return openInNewTab(() => htmlSrc(it)); }
+  if (o) return openHtml(htmlItems[+o.dataset.html]);
+  if (ed) return showHtmlForm(+ed.dataset.hedit);
+  if (dl){
+    const it = htmlItems[+dl.dataset.hdel];
+    if (!confirm(`"${it.name}"을(를) 목록에서 뺄까요? (HTML 파일 자체는 지우지 않습니다)`)) return;
+    await editHtmlList(L => { if (L[it.line] !== it.raw) return false; L.splice(it.line, 1); });
+  }
+});
+
+async function htmlSrc(it){
+  if (it.path.startsWith("/")){
+    if (!HOST) return "file://" + encodeURI(it.path).replace(/#/g, "%23").replace(/\?/g, "%3F");
+    if (!HOST.readAbs) throw new Error("이 기기에서는 열 수 없는 맥 경로입니다. 볼트 안에 넣고 볼트 기준 경로로 등록하면 아이패드에서도 열립니다.");
+    return URL.createObjectURL(new Blob([await HOST.readAbs(it.path)], { type: "text/html;charset=utf-8" }));
+  }
+  const parts = it.path.split("/").filter(Boolean);
+  const d = await tryGetDir(rootHandle, rootPrefix && parts[0] + "/" === rootPrefix ? parts.slice(1, -1) : parts.slice(0, -1));
+  const f = await (await d.getFileHandle(parts[parts.length - 1])).getFile();
+  return URL.createObjectURL(new Blob([await f.arrayBuffer()], { type: "text/html;charset=utf-8" }));
+}
+/* 새 탭: 클릭 즉시 빈 탭을 열고(팝업 차단 방지) 주소를 넣는다 */
+async function openInNewTab(getUrl){
+  const w = window.open("about:blank", "_blank");
+  try{
+    const u = await getUrl();
+    if (w) w.location.href = u; else window.open(u, "_blank");
+  }catch(e){ if (w) w.close(); toast("파일을 열지 못했습니다: " + e.message); }
+}
+/* 목록 접기 · 왼쪽 목록 숨기기 (이 브라우저에만 기억) */
+function applyPdfFold(){
+  const side = document.querySelector(".pdfside");
+  let st = {}; try{ st = JSON.parse(localStorage.getItem("worklog-pdffold") || "{}"); }catch{}
+  side.classList.toggle("pdfclosed", !!st.pdf);
+  side.classList.toggle("htmlclosed", !!st.html);
+  document.getElementById("pdfView").classList.toggle("noside", !!st.side);
+  document.getElementById("sideToggle").textContent = st.side ? "▶ 목록 보이기" : "◀ 목록 숨기기";
+}
+function togglePdfFold(k){
+  let st = {}; try{ st = JSON.parse(localStorage.getItem("worklog-pdffold") || "{}"); }catch{}
+  st[k] = !st[k];
+  try{ localStorage.setItem("worklog-pdffold", JSON.stringify(st)); }catch{}
+  applyPdfFold();
+}
+document.getElementById("pdfFold").onclick = () => togglePdfFold("pdf");
+document.getElementById("htmlFold").onclick = () => togglePdfFold("html");
+document.getElementById("sideToggle").onclick = () => togglePdfFold("side");
+applyPdfFold();
+
+/* ========= 메모 탭 =========
+   볼트의 "0-2. 메모 모음" 폴더(하위 폴더 포함) = 메모 하나당 md 파일 하나.
+   즐겨찾기는 각 메모의 속성 "즐겨찾기: true" 로 저장 (옵시디언 속성에서도 보임). */
+const MEMO_DIR_DEFAULT = "0-2. 메모 모음";
+let MEMO_DIR = MEMO_DIR_DEFAULT;
+/* 앱 설정은 볼트에 저장 (모든 기기 공통): 0-0. 업무일지/0-0-7 반복/앱 설정.md — "키: 값" 한 줄씩 */
+const SETTINGS_NAME = "앱 설정.md";
+async function readSettings(){
+  try{
+    const sf = await findDataFile(SETTINGS_NAME, "set");
+    if (!sf) return {};
+    const L = (await (await (await sf.dir.getFileHandle(SETTINGS_NAME)).getFile()).text()).split(/\r?\n/);
+    const o = {};
+    for (let i = fmEnd(L); i < L.length; i++){ const m = L[i].match(/^([^:#]+?)\s*:\s*(.*)$/); if (m) o[m[1].trim()] = m[2].trim(); }
+    return o;
+  }catch{ return {}; }
+}
+async function writeSetting(key, val){
+  const sf = await findDataFile(SETTINGS_NAME, "set");
+  const d = sf ? sf.dir : await dirFor("set", true);
+  let text = "";
+  if (await hasFile(d, SETTINGS_NAME)) text = await (await (await d.getFileHandle(SETTINGS_NAME)).getFile()).text();
+  if (!text.trim()){ if (!vIndex) await buildIndex(); text = [...(await newPageFrontmatter()), "", "%% 업무일지 앱 설정 · 앱에서 바꾸거나 여기서 직접 고쳐도 됩니다. %%", ""].join("\n"); }
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const L = text.split(/\r?\n/);
+  let done = false;
+  for (let i = fmEnd(L); i < L.length; i++) if (new RegExp("^" + key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*:").test(L[i])){ L[i] = `${key}: ${val}`; done = true; break; }
+  if (!done){ let at = L.length; while (at > fmEnd(L) && isBlank(L[at - 1])) at--; L.splice(at, 0, `${key}: ${val}`); }
+  const w = await (await d.getFileHandle(SETTINGS_NAME, { create: true })).createWritable();
+  await w.write(L.join(eol)); await w.close();
+}
+const FAV_RE = /^즐겨찾기\s*:\s*(true|yes|1|예)\s*$/i;
+let memos = [], memoQuery = "", memoLoading = false;
+function memoParse(text){
+  const L = text.split(/\r?\n/), e = fmEnd(L);
+  const fm = L.slice(1, Math.max(1, e - 1));
+  const fav = fm.some(l => FAV_RE.test(l.trim()));
+  const tags = new Set();
+  // 속성의 tags: [a, b] 또는 목록
+  for (let i = 0; i < fm.length; i++){
+    const m = fm[i].match(/^tags\s*:\s*(.*)$/i);
+    if (!m) continue;
+    if (m[1].trim()) m[1].replace(/[\[\]]/g, "").split(",").map(x => x.trim().replace(/^#/, "")).filter(Boolean).forEach(x => tags.add(x));
+    else for (let j = i + 1; j < fm.length && /^\s*-\s+/.test(fm[j]); j++) tags.add(fm[j].replace(/^\s*-\s+/, "").trim().replace(/^#/, ""));
+  }
+  const body = L.slice(e).join("\n");
+  for (const m of body.matchAll(new RegExp(TAG_RE.source, "g"))) tags.add(m[2]);
+  const first = L.slice(e).map(l => l.trim()).find(l => l && !isRule(l)) || "";
+  return { fav, tags: [...tags], body, snippet: first.replace(/^#+\s+/, "") };
+}
+async function loadMemos(){
+  const list = document.getElementById("memoList"), info = document.getElementById("memoInfo");
+  if (!rootHandle) return;
+  if (rootPrefix){ list.innerHTML = `<div class="empty">볼트 맨 위 폴더를 연결해야 메모 탭을 쓸 수 있습니다.</div>`; return; }
+  if (memoLoading) return;
+  memoLoading = true;
+  try{
+    const st = await readSettings();
+    MEMO_DIR = (st["메모 폴더"] || (NEW_LAYOUT ? MAIN_DIR + "/메모" : MEMO_DIR_DEFAULT)).replace(/^\/+|\/+$/g, "");
+    document.getElementById("memoDirBtn").textContent = "📁 " + MEMO_DIR;
+    const dir = await tryGetDir(rootHandle, MEMO_DIR.split("/"));
+    if (!dir){ memos = []; info.textContent = `"${MEMO_DIR}" 폴더가 아직 없습니다. 「+ 새 메모」로 첫 메모를 만들면 생깁니다.`; list.innerHTML = ""; return; }
+    const found = [];
+    async function walk(d, rel, depth){
+      for await (const [n, h] of d.entries()){
+        if (n.startsWith(".")) continue;
+        if (h.kind === "directory"){ if (depth < 5) await walk(h, rel + n + "/", depth + 1); }
+        else if (/\.md$/i.test(n) && !/\.excalidraw\.md$/i.test(n)) found.push({ d, h, n, rel });
+      }
+    }
+    await walk(dir, "", 0);
+    memos = (await Promise.all(found.map(async ({ d, h, n, rel }) => {
+      const f = await h.getFile(), text = await f.text();
+      if (/^excalidraw-plugin\s*:/m.test(text.split(/\r?\n/).slice(0, fmEnd(text.split(/\r?\n/))).join("\n"))) return null;   // 엑스칼리드로 그림은 제외
+      return { dir: d, name: n, path: MEMO_DIR + "/" + rel + n, folder: rel.replace(/\/$/, ""), title: n.replace(/\.md$/i, ""), mtime: f.lastModified || 0, ...memoParse(text) };
+    }))).filter(Boolean);
+    renderMemos();
+  }catch(e){ console.error(e); info.textContent = "메모를 읽지 못했습니다: " + e.message; }
+  finally{ memoLoading = false; }
+}
+function memoMatch(m, q){
+  const hay = (m.title + "\n" + m.folder + "\n" + m.body + "\n" + m.tags.map(t => "#" + t).join(" ")).toLowerCase();
+  return q.split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+}
+function memoDate(ms){
+  if (!ms) return "";
+  const d = new Date(ms), t = todayDate();
+  return d >= t ? `오늘 ${pad(d.getHours())}:${pad(d.getMinutes())}` : `${d.getFullYear() !== t.getFullYear() ? d.getFullYear() + "/" : ""}${d.getMonth() + 1}/${d.getDate()}`;
+}
+function renderMemos(){
+  const list = document.getElementById("memoList"), info = document.getElementById("memoInfo");
+  const q = memoQuery.trim().toLowerCase();
+  const shown = (q ? memos.filter(m => memoMatch(m, q)) : memos.slice()).sort((a, b) => b.mtime - a.mtime || a.title.localeCompare(b.title, "ko"));
+  const favs = shown.filter(m => m.fav), rest = shown.filter(m => !m.fav);
+  info.textContent = q ? `검색 결과 ${shown.length}개 / 전체 ${memos.length}개` : `메모 ${memos.length}개 · 꾹 누르거나(오른쪽 클릭) 메뉴: 옵시디언 탭에서 열기 · 즐겨찾기 · 삭제`;
+  const card = m => `<div class="memoitem ${m.fav ? "fav" : ""}" data-mp="${esc(m.path)}">
+      <div class="mt">${m.fav ? `<span class="star">★</span>` : ""}${esc(m.title)}</div>
+      <div class="ms">${esc(m.snippet) || "&nbsp;"}</div>
+      <div class="mm">${m.folder ? `<span>📁 ${esc(m.folder)}</span>` : ""}<span>${memoDate(m.mtime)}</span>${m.tags.slice(0, 6).map(t => `<span class="mtag" data-mtag="${esc(t)}">#${esc(t)}</span>`).join("")}</div>
+    </div>`;
+  let h = "";
+  if (favs.length) h += `<div class="msec">★ 즐겨찾기 ${favs.length}</div>` + favs.map(card).join("");
+  if (rest.length) h += `<div class="msec">${favs.length ? "전체 메모" : "메모"} ${rest.length}</div>` + rest.map(card).join("");
+  list.innerHTML = h || `<div class="empty">${q ? "검색 결과가 없습니다." : "메모가 없습니다."}</div>`;
+}
+const memoByPath = p => memos.find(m => m.path === p);
+function openMemo(m){ openPageSpec({ dir: m.dir, name: m.name, path: m.path }, true); }
+function openMemoInObsidian(m){ if (HOST) HOST.openFile(m.path); else location.href = obsLink(m.path.replace(/\.md$/i, "")); }
+function setFavLines(lines, on){
+  const e = fmEnd(lines);
+  if (e){
+    for (let i = 1; i < e - 1; i++) if (/^즐겨찾기\s*:/.test(lines[i])){ if (on) lines[i] = "즐겨찾기: true"; else lines.splice(i, 1); return; }
+    if (on) lines.splice(e - 1, 0, "즐겨찾기: true");
+  } else if (on) lines.unshift("---", "즐겨찾기: true", "---");
+}
+async function toggleMemoFav(m){
+  const key = "memo:" + m.path;
+  files[key] = { dir: m.dir, name: m.name, path: m.path };
+  await mutate(key, lines => setFavLines(lines, !m.fav));
+  await loadMemos();
+}
+async function deleteMemo(m){
+  if (!confirm(`"${m.title}" 메모를 삭제할까요?\n(오늘자 백업 폴더에 사본이 남습니다)`)) return;
+  try{
+    const key = "memo:" + m.path;
+    files[key] = { dir: m.dir, name: m.name, path: m.path };
+    const text = await readText(key);
+    sessionStorage.removeItem(`bk:${ymd(new Date())}:${key}`);
+    await backupOnce(key, text);
+    await m.dir.removeEntry(m.name);
+    delete files[key];
+    setStatus("메모 삭제 " + timeNow());
+    await loadMemos();
+  }catch(e){ toast("삭제하지 못했습니다: " + e.message); }
+}
+/* 꾹 누르기 / 오른쪽 클릭 메뉴 */
+function showMemoMenu(m, x, y){
+  const menu = document.getElementById("memoMenu");
+  menu.innerHTML = `<div class="cmt">${esc(m.title)}</div>
+    <button data-act="${act(() => { hideMemoMenu(); openMemoInObsidian(m); })}">↗ 옵시디언 탭에서 열기</button>
+    <button data-act="${act(() => { hideMemoMenu(); openMemo(m); })}">✎ 여기서 열기 · 편집</button>
+    <button data-act="${act(() => { hideMemoMenu(); toggleMemoFav(m); })}">${m.fav ? "☆ 즐겨찾기 해제" : "★ 즐겨찾기 추가"}</button>
+    <button class="danger" data-act="${act(() => { hideMemoMenu(); deleteMemo(m); })}">🗑 삭제</button>`;
+  menu.hidden = false;
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px";
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+}
+function hideMemoMenu(){ document.getElementById("memoMenu").hidden = true; }
+document.addEventListener("pointerdown", e => { if (!e.target.closest("#memoMenu")) hideMemoMenu(); }, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape") hideMemoMenu(); });
+window.addEventListener("scroll", hideMemoMenu, true);
+{
+  const list = document.getElementById("memoList");
+  let timer = null, startX = 0, startY = 0, longFired = false;
+  list.addEventListener("pointerdown", e => {
+    const it = e.target.closest(".memoitem"); if (!it) return;
+    longFired = false; startX = e.clientX; startY = e.clientY;
+    clearTimeout(timer);
+    timer = setTimeout(() => { longFired = true; const m = memoByPath(it.dataset.mp); if (m) showMemoMenu(m, startX, startY); }, 550);
+  });
+  const cancel = () => clearTimeout(timer);
+  list.addEventListener("pointerup", cancel);
+  list.addEventListener("pointercancel", cancel);
+  list.addEventListener("pointermove", e => { if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) cancel(); });
+  list.addEventListener("contextmenu", e => {
+    const it = e.target.closest(".memoitem"); if (!it) return;
+    e.preventDefault(); clearTimeout(timer); longFired = true;
+    const m = memoByPath(it.dataset.mp); if (m) showMemoMenu(m, e.clientX, e.clientY);
+  });
+  list.addEventListener("click", e => {
+    if (longFired){ longFired = false; e.preventDefault(); return; }
+    const tg = e.target.closest("[data-mtag]");
+    if (tg){ searchTag(tg.dataset.mtag); return; }
+    const it = e.target.closest(".memoitem"); if (!it) return;
+    const m = memoByPath(it.dataset.mp); if (m) openMemo(m);
+  });
+}
+document.getElementById("memoSearch").addEventListener("input", e => { memoQuery = e.target.value; renderMemos(); });
+document.getElementById("memoDirBtn").onclick = async () => {
+  try{ await buildIndex(); }catch{}
+  const dirs = vIndex ? [...vIndex.dirs.keys()].filter(p => p && !/(^|\/)(Old|Excalidraw)(\/|$)/.test(p)).sort((a, b) => a.localeCompare(b, "ko")) : [];
+  if (!dirs.includes(MEMO_DIR)) dirs.unshift(MEMO_DIR);
+  document.getElementById("mdSel").innerHTML = dirs.map(p => `<option value="${esc(p)}" ${p === MEMO_DIR ? "selected" : ""}>${esc(p)}</option>`).join("");
+  document.getElementById("mdNew").value = "";
+  document.getElementById("memoDirDlg").showModal();
+};
+document.getElementById("mdCancel").onclick = () => document.getElementById("memoDirDlg").close();
+document.getElementById("mdSave").onclick = async () => {
+  const typed = document.getElementById("mdNew").value.trim().replace(/^\/+|\/+$/g, "").normalize("NFC");
+  const dir = typed || document.getElementById("mdSel").value;
+  if (!dir){ toast("폴더를 고르거나 입력하세요"); return; }
+  if (dir.split("/").some(x => !x || x.startsWith(".") || /[\\:*?"<>|]/.test(x))){ toast("폴더 이름에 쓸 수 없는 글자가 있습니다"); return; }
+  document.getElementById("memoDirDlg").close();
+  try{
+    if (typed){ let d = rootHandle; for (const p of dir.split("/")) d = await d.getDirectoryHandle(p, { create: true }); vIndex = null; }
+    await writeSetting("메모 폴더", dir);
+    memoQuery = ""; document.getElementById("memoSearch").value = "";
+    setStatus("메모 폴더: " + dir);
+    await loadMemos();
+  }catch(e){ toast("저장하지 못했습니다: " + e.message); }
+};
+document.getElementById("memoReload").onclick = () => { vIndex = null; loadMemos(); };
+document.getElementById("memoNew").onclick = async () => {
+  try{ let d = rootHandle; for (const p of MEMO_DIR.split("/")) d = await d.getDirectoryHandle(p, { create: true }); }catch(e){ toast("메모 폴더를 만들지 못했습니다: " + e.message); return; }
+  vIndex = null;
+  openNewPage({ folder: MEMO_DIR });
+};
+function searchTag(tag){
+  if (pageOpen()) closePage();
+  memoQuery = "#" + tag;
+  document.getElementById("memoSearch").value = memoQuery;
+  if (curTab !== "memo") showTab("memo"); else renderMemos();
+}
+/* 태그·임베드 클릭 (앱 어디서든) */
+document.addEventListener("click", e => {
+  const tg = e.target.closest && e.target.closest("a.tag");
+  if (tg){ e.preventDefault(); searchTag(tg.dataset.tag); return; }
+  const em = e.target.closest && e.target.closest(".emb:not(.embbox)");
+  if (em && !e.target.closest(".embbox")){ const fr = em.closest("[data-from]"); openPageLink(em.dataset.emb, fr ? fr.dataset.from : ""); }
+});
+/* ![[임베드]]: 노트는 내용을, 그림은 그림을 그 자리에 보여준다 (한 단계만) */
+const IMG_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|heic)$/i;
+async function hydrateEmbeds(root, from){
+  if (!root) return;
+  const spans = [...root.querySelectorAll(".emb")].filter(x => !x.closest(".embbox") && !x.dataset.done);
+  for (const sp of spans){
+    sp.dataset.done = "1";
+    const t = sp.dataset.emb.split("|")[0].split("#")[0].trim();
+    try{
+      if (IMG_EXT.test(t)){
+        if (!vIndex) await buildIndex();
+        const a = vIndex.assets.get(nfc(t.split("/").pop()));
+        if (!a) continue;
+        const f = await (await a.dir.getFileHandle(a.name)).getFile();
+        const url = URL.createObjectURL(f);
+        const img = document.createElement("img"); img.className = "embimg"; img.src = url; img.alt = t;
+        sp.replaceWith(img);
+        continue;
+      }
+      if (NON_MD_EXT.test(t)) continue;
+      const f = await resolveLink(t, from);
+      if (!f) continue;
+      const text = await (await (await f.dir.getFileHandle(f.name)).getFile()).text();
+      const L = text.split(/\r?\n/), s0 = fmEnd(L), e0 = contentEnd(L);
+      const lines = L.slice(s0, e0);
+      while (lines.length && isBlank(lines[0])) lines.shift();
+      const more = lines.length > 40;
+      const box = document.createElement("div");
+      box.className = "emb embbox";
+      box.innerHTML = `<div class="et">📎 <a class="wl" data-link="${esc(f.path.replace(/\.md$/i, ""))}" href="#">${esc(f.name.replace(/\.md$/i, ""))}</a></div>` +
+        lines.slice(0, 40).map(l => `<div class="el">${l.trim() ? inline(l.replace(/^#+\s+/, "")) : "&nbsp;"}</div>`).join("") + (more ? `<div class="et">… ${lines.length - 40}줄 더 (제목을 누르면 전체 보기)</div>` : "");
+      sp.replaceWith(box);
+    }catch(e){ console.warn("embed", t, e); }
+  }
+}
+
+/* ========= 연결 ========= */
+async function useRoot(root){
+  rootHandle = root;
+  const comp = await resolveMain(root);
+  if (!comp){
+    document.getElementById("connectMsg").textContent = `"${root.name}" 안에서 "0-0. 업무일지/- 0 업무일지.md"를 찾지 못했습니다. 볼트 최상위 폴더를 골라 주세요.`;
+    showConnect(); return false;
+  }
+  mainDir = comp; compDir = comp; mealDir = null; mealPath = ""; resolveCache.clear();
+  await kvSet("root", root);
+  document.getElementById("boot").hidden = true;
+  document.getElementById("connect").hidden = true;
+  document.getElementById("app").hidden = false;
+  vIndex = null;
+  try{ await withTimeout(loadAll(), 45000, "업무일지 파일 읽기"); }
+  catch(e){
+    console.error(e);
+    document.getElementById("connectMsg").textContent = "파일을 읽지 못했습니다: " + e.message + " · 잠시 뒤 「다시 열기」를 눌러 주세요.";
+    document.getElementById("btnReconnect").hidden = false;
+    document.getElementById("btnReconnect").textContent = `다시 열기 (${root.name})`;
+    showConnect(); return false;
+  }
+  setStatus("연결됨 · " + root.name);
+  document.getElementById("btnReorg").hidden = !(HOST && HOST.reorganize && !NEW_LAYOUT);
+  buildIndex().catch(() => {});
+  showTab(curTab);
+  return true;
+}
+async function pickFolder(){
+  if (!window.showDirectoryPicker){ document.getElementById("connectMsg").textContent = "이 브라우저는 폴더 직접 접근을 지원하지 않습니다. Chrome으로 열어 주세요."; showConnect(); return; }
+  try{
+    const root = await window.showDirectoryPicker({ id: "worklog-vault", mode: "readwrite" });
+    await useRoot(root);
+  }catch(e){ if (e.name !== "AbortError") document.getElementById("connectMsg").textContent = "연결 실패: " + e.message; }
+}
+function showConnect(){ document.getElementById("boot").hidden = true; document.getElementById("connect").hidden = false; document.getElementById("app").hidden = true; }
+/* 재부팅 직후 iCloud 등이 늦게 깨어나면 파일 접근이 멈춘 채 응답하지 않을 수 있다. 정해진 시간 안에 끝나지 않으면 안내 화면을 띄운다. */
+function withTimeout(p, ms, what){
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(what + " 응답 없음 (" + Math.round(ms / 1000) + "초)")), ms))]);
+}
+function bootFail(msg){
+  const app = document.getElementById("app");
+  if (!app.hidden){ setStatus("오류: " + msg, true); return; }
+  document.getElementById("boot").hidden = false;
+  document.getElementById("connect").hidden = true;
+  document.getElementById("bootMsg").textContent = "열지 못했습니다.";
+  document.getElementById("bootErr").textContent = msg;
+  document.getElementById("bootReload").hidden = false;
+  document.getElementById("bootPick").hidden = false;
+}
+window.addEventListener("error", e => { if (!document.getElementById("app").hidden) return; bootFail("스크립트 오류: " + (e.message || e)); });
+window.addEventListener("unhandledrejection", e => { const m = e.reason && e.reason.message || String(e.reason); if (document.getElementById("app").hidden && !document.getElementById("connect").hidden) return; bootFail(m); });
+document.getElementById("bootReload").onclick = () => location.reload();
+document.getElementById("bootPick").onclick = () => pickFolder();
+setTimeout(() => { if (!document.getElementById("boot").hidden){ document.getElementById("bootMsg").textContent = "아직 불러오는 중입니다. 맥을 막 켰다면 iCloud가 준비될 때까지 잠시 걸릴 수 있습니다."; document.getElementById("bootReload").hidden = false; document.getElementById("bootPick").hidden = false; } }, 8000);
+document.getElementById("btnConnect").onclick = pickFolder;
+document.getElementById("btnReconnect").onclick = async () => {
+  const root = await kvGet("root");
+  if (!root) return pickFolder();
+  try{
+    document.getElementById("connectMsg").textContent = "여는 중…";
+    if ((await root.requestPermission({ mode: "readwrite" })) === "granted") await useRoot(root);
+    else document.getElementById("connectMsg").textContent = "권한을 허용해야 열 수 있습니다.";
+  }catch(e){ document.getElementById("connectMsg").textContent = "다시 열지 못했습니다: " + e.message + " · 「볼트 폴더 연결」로 폴더를 다시 골라 주세요."; }
+};
+/* 테스트용 진입점 (OPFS 등 임의 폴더 핸들) */
+window.__useRoot = useRoot;
+
+(async function init(){
+  if (HOST){
+    document.getElementById("btnConnect").hidden = true;
+    try{ if (await useRoot(HOST.root)) return; }catch(e){ console.error(e); document.getElementById("connectMsg").textContent = "볼트를 읽지 못했습니다: " + e.message; }
+    showConnect(); return;
+  }
+  if (!window.showDirectoryPicker){
+    showConnect();
+    document.getElementById("btnConnect").disabled = true;
+    document.getElementById("connectMsg").textContent = "이 브라우저는 폴더 직접 접근을 지원하지 않습니다. Chrome으로 열어 주세요.";
+    return;
+  }
+  let root = null;
+  try{ root = await withTimeout(kvGet("root"), 5000, "저장된 폴더 정보"); }catch(e){ console.warn(e); }
+  if (root){
+    try{
+      if ((await withTimeout(root.queryPermission({ mode: "readwrite" }), 5000, "폴더 권한 확인")) === "granted"){
+        const comp = await withTimeout(resolveMain(root), 15000, "볼트 폴더 확인");
+        if (comp && await useRoot(root)) return;
+      }
+    }catch(e){
+      console.warn(e);
+      document.getElementById("connectMsg").textContent = "볼트 폴더를 바로 열지 못했습니다 (" + e.message + "). 맥을 막 켰다면 잠시 뒤 「다시 열기」를 눌러 주세요.";
+    }
+    document.getElementById("btnReconnect").hidden = false;
+    document.getElementById("btnReconnect").textContent = `다시 열기 (${root.name})`;
+  }
+  showConnect();
+})();
+</script>
+</body>
+</html>

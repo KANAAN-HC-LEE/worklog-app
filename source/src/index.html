@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>업무일지</title>
+<meta name="theme-color" content="#5B3FC4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="업무일지">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+:root{--bg:#1b1b1d;--fg:#e8e6ef;--mut:#9a97a6;--card:#26252b;--line:#3a3842;--acc:#7B5CE8;--ok:#3fb27f;--warn:#e0a23a;--err:#e5534b;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+#app{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:var(--bg)}
+.pill{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:50;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 12px 6px 26px;font-size:12.5px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.pill::before{content:"";position:absolute;left:11px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--ok)}
+.pill.busy::before{background:var(--acc)}.pill.off::before{background:var(--mut)}.pill.warn::before{background:var(--warn)}.pill.err::before{background:var(--err)}
+.pill.ok{opacity:.75}
+.layer{position:fixed;inset:0;z-index:60;background:rgba(10,10,14,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.layer[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;width:100%;max-width:440px;max-height:calc(100vh - 32px);overflow:auto}
+.card.wide{max-width:720px}
+h2{margin:0 0 6px;font-size:18px}h3{margin:16px 0 8px;font-size:15px}
+p.note,.muted{color:var(--mut);font-size:13px;margin:4px 0 12px}
+label.f{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}
+input[type=text],input[type=password]{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#1f1e23;color:var(--fg);font-size:15px}
+button{font:inherit;border-radius:8px;border:1px solid var(--line);background:#2f2d36;color:var(--fg);padding:8px 14px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.menu button{display:block;width:100%;text-align:left;margin-top:8px}
+.err{color:var(--err);font-size:13px}
+#boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut)}
+#boot img{width:72px;height:72px;border-radius:16px}
+#htoast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(56px,calc(env(safe-area-inset-bottom) + 48px));z-index:70;background:#111;color:#fff;border-radius:10px;padding:9px 14px;font-size:13.5px;max-width:90vw;box-shadow:0 2px 12px rgba(0,0,0,.5)}
+.hunk{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.hunk .remote{color:var(--mut);background:#1f1e23;border-radius:6px;padding:6px 8px;font-size:13px;margin-bottom:6px;white-space:pre-wrap;word-break:break-word}
+.row{display:flex;gap:8px;align-items:flex-start;padding:4px 2px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.row b{flex:none;font-size:12px;border-radius:6px;padding:1px 6px;margin-top:2px}
+.row.add b{background:rgba(63,178,127,.2);color:#7fd8ae}.row.del b{background:rgba(229,83,75,.18);color:#f08a84}
+.row input{margin-top:5px}
+.sticky{position:sticky;bottom:-20px;background:var(--card);padding:12px 0 0;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div id="boot"><img src="icons/icon-192.png" alt=""><div id="bootMsg">여는 중…</div></div>
+<iframe id="app" hidden title="업무일지"></iframe>
+<button id="pill" class="pill ok" type="button">동기화됨</button>
+<div id="htoast" hidden></div>
+
+<div id="login" class="layer" hidden>
+  <form class="card" id="loginForm" autocomplete="on">
+    <h2>업무일지 연결</h2>
+    <p class="note">이 기기에서 처음 한 번만 넣으면 됩니다. 토큰은 이 기기 안에만 저장되고, 깃허브나 코드 어디에도 올라가지 않습니다.</p>
+    <label class="f" for="fOwner">깃허브 아이디</label><input id="fOwner" type="text" name="username" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <label class="f" for="fRepo">데이터 저장소 이름</label><input id="fRepo" type="text" autocapitalize="off" spellcheck="false">
+    <label class="f" for="fToken">토큰 (github_pat_로 시작)</label><input id="fToken" type="password" name="password" autocomplete="current-password" placeholder="이미 넣었다면 비워 두면 그대로 씁니다" autocapitalize="off" spellcheck="false">
+    <details style="margin-top:12px"><summary class="muted">그 밖의 설정</summary>
+      <label class="f" for="fCollab">협업 저장소 이름</label><input id="fCollab" type="text" autocapitalize="off" spellcheck="false">
+      <label class="f" for="fVault">옵시디언 볼트 이름 (옵시디언에서 열기용)</label><input id="fVault" type="text">
+      <label class="f" for="fDevice">이 기기 이름 (변경 기록에 표시)</label><input id="fDevice" type="text">
+    </details>
+    <div id="loginMsg" class="err" style="margin-top:10px"></div>
+    <div class="btns"><button class="pri" type="submit">연결</button><button type="button" id="loginCancel">닫기</button></div>
+  </form>
+</div>
+
+<div id="menu" class="layer" hidden>
+  <div class="card menu">
+    <h2>동기화</h2>
+    <div id="mInfo" class="muted"></div>
+    <button id="mSync" class="pri" type="button">지금 동기화</button>
+    <button id="mVault" type="button" hidden>볼트로 백업 (이 맥의 옵시디언 볼트에 내려받기)</button>
+    <button id="mUpload" type="button" hidden>볼트에서 올리기 (볼트 파일을 깃허브로)</button>
+    <button id="mSettings" type="button">설정 (저장소·토큰·기기 이름)</button>
+    <button id="mLogout" type="button">로그아웃 (이 기기에서 토큰 지우기)</button>
+    <button id="mClose" type="button">닫기</button>
+  </div>
+</div>
+
+<div id="conf" class="layer" hidden>
+  <div class="card wide">
+    <h2>살릴 것 고르기</h2>
+    <p class="note">같은 줄이 이 기기와 다른 곳에서 다르게 바뀌었습니다. 회색은 지금 깃허브에 있는 내용이고 그대로 둡니다. 이 기기의 변경 중 살릴 것만 체크하세요. 체크하지 않은 것은 버립니다.</p>
+    <div class="body"></div>
+    <div class="btns sticky"><button id="confAll" type="button">전체 선택</button><button id="confNone" type="button">전체 해제</button><button id="confApply" class="pri" type="button">적용</button><button id="confLater" type="button">나중에</button></div>
+  </div>
+</div>
+
+<div id="empty" class="layer" hidden>
+  <div class="card">
+    <h2>데이터 저장소가 비어 있습니다</h2>
+    <p class="note">깃허브 데이터 저장소에서 「- 0 업무일지.md」를 찾지 못했습니다. <span id="emptyHint"></span></p>
+    <div class="btns"><button id="emptyUpload" class="pri" type="button">볼트에서 올리기</button><button id="emptyRetry" type="button">다시 확인</button></div>
+  </div>
+</div>
+<script src="version.js"></script>
+<script src="diff.js"></script>
+<script src="host.js"></script>
+</body>
+</html>
