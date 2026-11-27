@@ -93,6 +93,9 @@ body.resizing{cursor:col-resize;user-select:none}
 .dots .more.hol{color:#ef4b4b}
 .dot.pers{background:#34c26b}
 .dots .more.pers{color:#34c26b}
+.rep{display:inline-block;font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+#dlgRep{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;font-size:13px}
+#dlgRep[hidden]{display:none}
 #tip .thol{padding:3px 0;color:#ff7b7b}
 #p-cal .ph{flex-wrap:wrap;row-gap:6px}
 #p-cal .ph button,.chip{white-space:nowrap}
@@ -473,6 +476,7 @@ pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
 <dialog id="dlg">
   <h3 id="dlgTitle">편집</h3>
   <textarea id="dlgText" spellcheck="false"></textarea>
+  <div id="dlgRep" hidden><span>반복</span><select id="dlgRepSel"><option value="">반복 안 함</option><option value="매주">매주</option><option value="매월">매월</option><option value="매년">매년</option></select><span id="dlgUntilWrap">끝나는 날 <input id="dlgRepUntil" placeholder="비우면 계속 (예: 2027-03-31)" autocomplete="off" style="width:210px"></span></div>
   <div class="note">Tab 키로 들여쓰기(하위 항목)를 넣을 수 있습니다. 내용을 모두 지우고 저장하면 삭제됩니다.</div>
   <div class="row">
     <button class="danger" id="dlgDelete">삭제</button>
@@ -822,12 +826,42 @@ function bodyEnd(lines){ const r = lastRule(lines); return r >= 0 ? r : lines.le
 const SCHED_RE = /^(\d{4})-(\d{2})-(\d{2})\s*\((.)\)\s*(.*)$/;
 const DONE_RE = /^##\s+(\d{4}-\d{2}-\d{2})/;
 
+/* 일정 반복: 첫 줄 끝에 「🔁매주」「🔁매월」「🔁매년」, 끝나는 날이 있으면 「🔁매주~2027-03-31」 */
+const REP_RE = /\s*🔁\s*(매주|매월|매년)(?:\s*~\s*(\d{4}-\d{2}-\d{2}))?\s*$/;
+function splitRep(s){ const m = s.match(REP_RE); return m ? { rest: s.slice(0, m.index), rep: m[1], until: m[2] || "" } : { rest: s, rep: "", until: "" }; }
+function withRep(s, r){ s = splitRep(s).rest.trimEnd(); return r && r.rep ? `${s} 🔁${r.rep}${r.until ? "~" + r.until : ""}` : s; }
+const daysIn = (y, m) => new Date(y, m + 1, 0).getDate();
+function occursOn(it, ds){
+  if (ds < it.date || (it.until && ds > it.until)) return false;
+  if (!it.rep) return ds === it.date;
+  const a = parseYmd(it.date), b = parseYmd(ds), day = Math.min(a.getDate(), daysIn(b.getFullYear(), b.getMonth()));
+  if (it.rep === "매주") return a.getDay() === b.getDay();
+  if (it.rep === "매월") return b.getDate() === day;
+  if (it.rep === "매년") return a.getMonth() === b.getMonth() && b.getDate() === day;
+  return false;
+}
+/* 오늘 이후 첫 날짜 (반복이 끝났으면 null) */
+function nextOccOf(it, t){
+  const today = ymd(t);
+  if (it.date >= today) return it.date;
+  if (!it.rep) return null;
+  const d = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  for (let i = 0; i < 400; i++){ const k = ymd(d); if (it.until && k > it.until) return null; if (occursOn(it, k)) return k; d.setDate(d.getDate() + 1); }
+  return null;
+}
+const repLabel = it => it.rep ? `<span class="rep" title="${it.until ? it.until + "까지" : "계속 반복"}">🔁 ${it.rep}${it.until ? " ~" + (+it.until.slice(5, 7)) + "/" + (+it.until.slice(8)) : ""}</span>` : "";
+/* 일정 목록·다음 일정에 쓸 날짜: 반복 일정은 다음 날짜로 */
+function schedDated(items, t){
+  return items.filter(i => i.date).map((it, idx) => ({ ...it, idx, start: it.date, date: it.rep ? (nextOccOf(it, t) || it.date) : it.date }))
+    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.idx - b.idx);
+}
 function parseSched(lines){
   const s = fmEnd(lines);
   return lineBlocks(lines, s, lines.length).map(b => {
     const m = b.head.match(SCHED_RE);
     if (!m) return { ...b, date: null, text: b.head };
-    return { ...b, date: `${m[1]}-${m[2]}-${m[3]}`, text: m[5] };
+    const sp = splitRep(m[5]);
+    return { ...b, date: `${m[1]}-${m[2]}-${m[3]}`, text: sp.rest, rep: sp.rep, until: sp.until };
   });
 }
 function parseDone(lines){
@@ -1009,7 +1043,7 @@ function renderNote(p){
 function renderSched(t){
   const el = document.getElementById("p-sched");
   const d = data.sched;
-  if (!el){ const items = d && !d.missing ? parseSched(d.lines).filter(i => i.date && parseYmd(i.date) >= t).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0) : []; const nx = items[0]; document.getElementById("next").innerHTML = nx ? `다음 일정 <span class="dd ${ddCls(parseYmd(nx.date), t)}">${ddLabel(parseYmd(nx.date), t)}</span><b>${inline(nx.text || "")}</b>` : ""; return; }
+  if (!el){ const items = d && !d.missing ? schedDated(parseSched(d.lines), t).filter(i => parseYmd(i.date) >= t) : []; const nx = items[0]; document.getElementById("next").innerHTML = nx ? `다음 일정 <span class="dd ${ddCls(parseYmd(nx.date), t)}">${ddLabel(parseYmd(nx.date), t)}</span><b>${inline(nx.text || "")}</b>` : ""; return; }
   let h = `<div class="ph"><h2>${esc(titleOf("sched"))}</h2><span class="cnt"></span><div class="spacer"></div>${btn("+ 추가", () => openAddSched())}</div>`;
   h += `<div class="chips">${CATS.map(c => `<button class="chip ${c.list ? "on" : ""}" title="일정 목록에 함께 보이기/빼기" data-act="${act(() => toggleCatList(c.id))}"><i style="background:${c.color}"></i>${esc(c.name)}</button>`).join("")}</div>`;
   if (d.missing){ el.innerHTML = h + missingHtml("sched"); return; }
@@ -1017,7 +1051,7 @@ function renderSched(t){
   const extra = catListItems(t);
   const multi = extra.length > 0;
   const items = parseSched(d.lines);
-  const dated = items.filter(i => i.date).map((it, idx) => ({ ...it, idx })).sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.idx - b.idx);
+  const dated = schedDated(items, t);
   const other = items.filter(i => !i.date);
   const upcoming = dated.filter(i => parseYmd(i.date) >= t);
   const nx = upcoming[0];
@@ -1291,6 +1325,11 @@ function renderCal(t){
   const first = new Date(y, m, 1);
   const start = new Date(first); start.setDate(1 - first.getDay());   // 일요일 시작
   const last = new Date(y, m + 1, 0);
+  const reps = data.sched && !data.sched.missing ? parseSched(data.sched.lines).filter(i => i.date && i.rep) : [];
+  if (reps.length) for (let d = new Date(start); d <= last || d.getDay() !== 0; d.setDate(d.getDate() + 1)){
+    const k = ymd(d);
+    for (const it of reps) if (it.date !== k && occursOn(it, k)) (calEvents[k] = calEvents[k] || []).push(it);
+  }
   for (let d = new Date(start); d <= last || d.getDay() !== 0; ){
     const mon = new Date(d); mon.setDate(d.getDate() + 1);   // 주차는 그 줄의 월요일 기준 (기존 Wnn 폴더와 동일)
     h += `<tr><td class="wk">W${pad(isoWeek(mon))}</td>`;
@@ -1351,8 +1390,8 @@ function evHtml(it, t, past, color){
   const dt = parseYmd(it.date);
   return `<div class="item ev ${past ? "past" : ""}">
     <div class="date">${dt.getMonth()+1}/${dt.getDate()} (${wd(dt)})</div>
-    <div class="body">${past ? "" : `<span class="dd ${ddCls(dt,t)}">${ddLabel(dt,t)}</span>`}${color ? `<span class="csrc" style="background:${color}"></span>` : ""}${inline(it.text)}${childrenHtml(it.rest)}</div>
-    <div class="acts">${btn("편집", () => editBlock("sched", it.raw, "일정 편집", reSortSched))}${btn("삭제", () => delBlock("sched", it.raw), "danger")}</div>
+    <div class="body">${past ? "" : `<span class="dd ${ddCls(dt,t)}">${ddLabel(dt,t)}</span>`}${color ? `<span class="csrc" style="background:${color}"></span>` : ""}${repLabel(it)}${inline(it.text)}${childrenHtml(it.rest)}</div>
+    <div class="acts">${btn("편집", () => editSched(it))}${btn("삭제", () => delBlock("sched", it.raw), "danger")}</div>
   </div>`;
 }
 /* 일정 목록에 함께 보일 다른 카테고리 항목 (오늘 이후) */
@@ -1554,9 +1593,24 @@ function openAddSched(){
     const lines = val.replace(/\s+$/,"").split("\n");
     const p = parseDatePrefix(lines[0]);
     if (!p){ toast("첫 줄을 날짜로 시작해 주세요 (예: 12/11, 2026-12-11, 내일)"); return; }
-    const all = [schedLine(p.date, p.rest), ...lines.slice(1)];
+    const r = dlgRepValue(); if (!r) return;
+    const all = [withRep(schedLine(p.date, p.rest), r), ...lines.slice(1)];
     await mutate("sched", L => insertSched(L, p.date, all));
-  });
+  }, null, { repeat: true });
+}
+function editSched(it){
+  const L = it.raw.split("\n"), sp = splitRep(L[0]);
+  L[0] = sp.rest.trimEnd();
+  openDialog("일정 편집 — 첫 줄: 날짜 내용", L.join("\n"), async (val) => {
+    const v = val.replace(/\r\n/g, "\n").replace(/\s+$/, "");
+    if (!v){ await mutate("sched", X => replaceRaw(X, it.raw, "")); return; }
+    const r = dlgRepValue(); if (!r) return;
+    const nl = v.split("\n");
+    const p = parseDatePrefix(nl[0]);
+    if (p) nl[0] = schedLine(p.date, p.rest);
+    nl[0] = withRep(nl[0], p ? r : null);
+    await mutate("sched", X => { if (!replaceRaw(X, it.raw, nl.join("\n"))) return false; reSortSched(X); });
+  }, async () => delBlock("sched", it.raw), { repeat: true, rep: sp.rep, until: sp.until });
 }
 function addTodo(text){ return mutate("todo", lines => insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), text.split("\n"))); }
 function addIdea(text){ return mutate("idea", lines => insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), ["", ...text.split("\n")])); }
@@ -1676,8 +1730,11 @@ function parseDatePrefix(s){
 }
 /* ========= 대화상자 ========= */
 let dlgSave = null, dlgDel = null;
-function openDialog(title, text, onSave, onDelete){
+function openDialog(title, text, onSave, onDelete, opts){
   const d = document.getElementById("dlg");
+  const rp = document.getElementById("dlgRep");
+  rp.hidden = !(opts && opts.repeat);
+  if (opts && opts.repeat){ document.getElementById("dlgRepSel").value = opts.rep || ""; document.getElementById("dlgRepUntil").value = opts.until || ""; document.getElementById("dlgUntilWrap").hidden = !opts.rep; }
   document.getElementById("dlgTitle").textContent = title;
   const ta = document.getElementById("dlgText");
   ta.value = text;
@@ -1698,6 +1755,16 @@ document.getElementById("dlgText").addEventListener("keydown", e => {
   }
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)){ e.preventDefault(); document.getElementById("dlgSave").click(); }
 });
+document.getElementById("dlgRepSel").addEventListener("change", e => { document.getElementById("dlgUntilWrap").hidden = !e.target.value; });
+/* 반복 선택값 읽기 (끝나는 날을 못 읽으면 null) */
+function dlgRepValue(){
+  const rep = document.getElementById("dlgRepSel").value, u = document.getElementById("dlgRepUntil").value.trim();
+  if (!rep) return { rep: "", until: "" };
+  if (!u) return { rep, until: "" };
+  const ds = parseDListDate(u);
+  if (!ds){ toast("끝나는 날을 읽지 못했습니다. 예: 2027-03-31"); return null; }
+  return { rep, until: ds };
+}
 document.getElementById("dlgCancel").onclick = () => document.getElementById("dlg").close();
 document.getElementById("dlgSave").onclick = async () => {
   const v = document.getElementById("dlgText").value;
