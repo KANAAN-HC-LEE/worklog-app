@@ -1,0 +1,46 @@
+// 일정별 반복 시험
+const { chromium } = require("playwright");
+const fs = require("fs"), path = require("path");
+const MockGH = require("./mockgh");
+const BASE = process.env.BASE || "http://localhost:8123/";
+const OUT = process.env.OUT || "/tmp";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let fails = 0; const check = (ok, msg) => { console.log((ok ? "✓ " : "✗ ") + msg); if (!ok) fails++; };
+function seedFrom(dir){ const o = {}; (function walk(d, pre){ for (const n of fs.readdirSync(d)){ if (n.startsWith(".")) continue; const f = path.join(d, n), st = fs.statSync(f); if (st.isDirectory()) walk(f, pre + n + "/"); else if (/\.md$/i.test(n)) o[(pre + n).normalize("NFC")] = fs.readFileSync(f, "utf8"); } })(dir, ""); return o; }
+(async () => {
+  const gh = new MockGH(); gh.seed(seedFrom(process.argv[2]));
+  const schedPath = Object.keys(gh.headFiles()).find(p => /일정 목록\.md$/.test(p));
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1400, height: 900 } });
+  await ctx.route("https://api.github.com/**", async route => { const q = route.request(); const r = gh.handle(q.method(), q.url(), q.postData() ? JSON.parse(q.postData()) : null); await route.fulfill({ status: r.status, contentType: "application/json", body: r.body, headers: { "access-control-allow-origin": "*" } }); });
+  const page = await ctx.newPage(); const errs = [];
+  page.on("pageerror", e => errs.push(e.message));
+  await page.goto(BASE); await page.waitForSelector("#login:not([hidden])");
+  await page.fill("#fOwner", "tester"); await page.fill("#fRepo", "worklog-data"); await page.fill("#fToken", "github_pat_TEST");
+  await page.click("#loginForm button[type=submit]"); await page.waitForSelector("#app:not([hidden])", { timeout: 30000 }); await sleep(3500);
+  const A = page.frames().find(f => f.url().includes("app.html"));
+  const devices = require("playwright").devices;
+  await page.close();
+  const c2 = await browser.newContext({ serviceWorkers: "block", ...devices["iPhone 13"] });
+  await c2.route("https://api.github.com/**", async route => { const q = route.request(); const r = gh.handle(q.method(), q.url(), q.postData() ? JSON.parse(q.postData()) : null); await route.fulfill({ status: r.status, contentType: "application/json", body: r.body, headers: { "access-control-allow-origin": "*" } }); });
+  const ph = await c2.newPage(); ph.on("pageerror", e => errs.push(e.message));
+  await ph.goto(BASE); await ph.waitForSelector("#login:not([hidden])");
+  await ph.fill("#fOwner", "tester"); await ph.fill("#fRepo", "worklog-data"); await ph.fill("#fToken", "github_pat_TEST");
+  await ph.click("#loginForm button[type=submit]"); await ph.waitForSelector("#app:not([hidden])", { timeout: 30000 }); await sleep(3500);
+  const P = ph.frames().find(f => f.url().includes("app.html"));
+  await P.click("#btnLayout");
+  const rows0 = await P.$$eval("#layCols3 .layrow", r => r.map(x => x.dataset.k));
+  check(await P.$$eval("#layCols3 .laycol", c => c.length) === 1, "1열이면 목록 하나: " + rows0.join(","));
+  const ti = rows0.indexOf("todo");
+  for (let i = 0; i < ti; i++) await P.click('#layCols3 .layrow[data-k="todo"] button[data-a="up"]');
+  await P.click('#layCols3 .layrow[data-k="done"] button[data-a="up"]');
+  await ph.screenshot({ path: OUT + "/l1-dlg.png" });
+  await P.click("#laySave"); await sleep(1500);
+  const secs = await P.$$eval("#main section.panel", s => s.map(x => x.id));
+  check(secs[0] === "p-todo", "To-Do가 맨 위: " + secs.slice(0, 4).join(","));
+  const di = secs.indexOf("p-done");
+  check(di > 0 && di < secs.length - 1, "완료 목록이 다른 열 칸들 사이로 이동: " + di + "/" + secs.length);
+  check(!errs.length, "페이지 오류 없음 " + errs.join(" | "));
+  console.log(fails ? `실패 ${fails}개` : "모두 통과");
+  await browser.close(); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });
