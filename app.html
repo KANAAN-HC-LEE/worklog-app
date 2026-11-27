@@ -94,6 +94,30 @@ body.resizing{cursor:col-resize;user-select:none}
 .dot.pers{background:#34c26b}
 .dots .more.pers{color:#34c26b}
 #tip .thol{padding:3px 0;color:#ff7b7b}
+#p-cal .ph{flex-wrap:wrap;row-gap:6px}
+#p-cal .ph button,.chip{white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:3px 11px;font-size:12.5px}
+.chip.on{background:var(--panel2);color:var(--text);border-color:var(--accent)}
+.chip i,.csrc{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.csrc{margin-right:6px;vertical-align:middle}
+#catDlg,#layDlg{width:min(860px,94vw)}
+.catrow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.catrow .cn{flex:1;min-width:120px;font-weight:600}
+.catrow .ct{color:var(--muted);font-size:12px}
+.catrow label{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+.lay3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.onecol .lay3{grid-template-columns:minmax(0,1fr)}
+.laycol{border:1px solid var(--line);border-radius:10px;padding:8px;min-height:60px}
+.laycol h4{margin:0 0 4px;font-size:13px;color:var(--muted)}
+.layrow{display:flex;align-items:center;gap:4px;padding:5px 6px;border-radius:6px;background:var(--panel2);margin-top:5px;font-size:13px}
+.layrow.off span{opacity:.45;text-decoration:line-through}
+.layrow span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layrow button{padding:2px 7px;font-size:12px}
+.twocol main{grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;column-gap:16px;padding:14px 14px 40px}
+.twocol .gutter{display:none !important}
+.twocol #col1{grid-column:1;grid-row:1}.twocol #col2{grid-column:2;grid-row:1 / span 2}.twocol #col3{grid-column:1;grid-row:2}
 #tip .tper{padding:3px 0;color:#5fd68c}
 .item.past{opacity:.45}
 .dots .more.bd{color:#f2c14e}
@@ -367,7 +391,7 @@ pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
     <div class="next" id="next"></div>
     <div class="spacer"></div>
     <span class="status" id="status"></span>
-    <button id="btnReorg" class="primary" hidden title="볼트를 0. 메인 폴더 구조로 정리합니다">0. 메인으로 정리</button><button id="btnReload" title="파일 다시 읽기">새로고침</button>
+    <button id="btnReorg" class="primary" hidden title="볼트를 0. 메인 폴더 구조로 정리합니다">0. 메인으로 정리</button><button id="btnLayout" title="패널 순서 · 보이기 · 열 수 바꾸기">레이아웃</button><button id="btnReload" title="파일 다시 읽기">새로고침</button>
     <button id="btnChange" title="다른 폴더 연결">폴더 변경</button>
   </div>
 </header>
@@ -430,6 +454,22 @@ pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
 </dialog>
 </div>
 
+<dialog id="catDlg">
+  <h3>일정 카테고리</h3>
+  <div class="note">색을 누르면 바꿀 수 있습니다. 「달력」은 달력에 점으로 표시, 「일정 목록」은 일정 목록에 날짜순으로 함께 표시입니다. 설정은 내 앱 설정 파일에 저장되어 내 모든 기기에 똑같이 적용됩니다.</div>
+  <div id="catList"></div>
+  <h3 style="margin-top:16px">새 카테고리 추가</h3>
+  <div class="row" style="flex-wrap:wrap;align-items:center"><input id="catNewName" placeholder="이름 (예: 출장, 회사 행사)" autocomplete="off" style="flex:1;min-width:150px"><select id="catNewType"><option value="date">날짜 지정</option><option value="yearly">매년 반복</option></select><input type="color" id="catNewColor" value="#a78bfa"><button id="catAdd">추가</button></div>
+  <div class="note">「날짜 지정」은 2026-12-25처럼 그날 한 번, 「매년 반복」은 생일처럼 해마다 같은 날 표시됩니다. 카테고리마다 생일 목록과 같은 폴더에 「이름.md」 파일이 하나씩 생기고, 달력 아래에 목록 칸이 생깁니다.</div>
+  <div class="row"><div class="spacer" style="flex:1"></div><button id="catCancel">취소</button><button class="primary" id="catSave">저장</button></div>
+</dialog>
+<dialog id="layDlg">
+  <h3>레이아웃</h3>
+  <div class="row" style="align-items:center;flex-wrap:wrap"><span id="layDev"></span><select id="layCols"><option value="1">1열</option><option value="2">2열</option><option value="3">3열</option></select></div>
+  <div class="note">↑↓로 순서, ←→로 열을 옮기고, 👁로 보이기/숨기기를 정합니다. 1열 화면에서는 왼쪽 → 가운데 → 오른쪽 순서로 위에서 아래로 이어집니다. 순서와 숨기기는 내 모든 기기에 같이 적용되고, 열 수는 기기 종류(맥·PC / 아이폰·아이패드)마다 따로 저장됩니다.</div>
+  <div class="lay3" id="layCols3"></div>
+  <div class="row"><button id="layReset">기본값으로</button><div class="spacer" style="flex:1"></div><button id="layCancel">취소</button><button class="primary" id="laySave">저장</button></div>
+</dialog>
 <dialog id="dlg">
   <h3 id="dlgTitle">편집</h3>
   <textarea id="dlgText" spellcheck="false"></textarea>
@@ -853,6 +893,9 @@ async function loadAll(){
   for (const [k, f] of Object.entries(pageSpecs)) files[k] = f;
   await Promise.all(panels.map(p => loadKey(p.key)));
   if (pageKey && pageOpen()) await loadKey(pageKey);
+  // 앱 설정: 일정 카테고리 · 레이아웃 (사람마다 자기 볼트/저장소에)
+  SETTINGS = await readSettings();
+  applyCatSettings(); applyLayoutSettings();
   // 생일 목록
   {
     const f = await findDataFile(BDAY_NAME, "cal");
@@ -921,27 +964,21 @@ function render(){
   cols.forEach(c => c.innerHTML = "");
   if (!panels.length) cols[1].innerHTML = `<section class="panel"><div class="warnbox">"${esc(MAIN_NAME)}"에서 ![[파일명]] 임베드를 찾지 못했습니다.</div></section>`;
   document.getElementById("next").innerHTML = "";
-  for (const p of panels){
+  const { units, ord } = arrangeUnits();
+  const hide = new Set(LAYOUT.hide || []);
+  for (const k of ord){
+    const u = units.find(x => x.key === k);
+    if (!u || hide.has(k)) continue;
     const sec = document.createElement("section");
-    sec.className = "panel"; sec.id = "p-" + p.key;
-    (p.type === "sched" ? cols[0] : p.type === "done" ? cols[2] : cols[1]).appendChild(sec);
-    if (p.type === "sched"){
-      renderSched(t);
-      const cal = document.createElement("section");
-      cal.className = "panel"; cal.id = "p-cal";
-      cols[0].appendChild(cal);
-      renderCal(t);
-      const bd = document.createElement("section");
-      bd.className = "panel"; bd.id = "p-bday";
-      cols[0].appendChild(bd);
-      renderBday();
-      for (const key of Object.keys(DLISTS)){
-        const sec2 = document.createElement("section");
-        sec2.className = "panel"; sec2.id = "p-" + key;
-        cols[0].appendChild(sec2);
-        renderDList(key);
-      }
-    }
+    sec.className = "panel"; sec.id = "p-" + u.key;
+    cols[Math.min(3, Math.max(1, (LAYOUT.col || {})[k] || u.col)) - 1].appendChild(sec);
+  }
+  for (const u of units){
+    const p = u.p;
+    if (u.key === "cal") renderCal(t);
+    else if (u.key === "bday") renderBday();
+    else if (DLISTS[u.key] && !p) renderDList(u.key);
+    else if (p.type === "sched") renderSched(t);
     else if (p.type === "todo") renderTodo();
     else if (p.type === "siri") renderSiri();
     else if (p.type === "collab") renderCollab();
@@ -953,6 +990,7 @@ function render(){
 }
 function renderNote(p){
   const el = document.getElementById("p-" + p.key);
+  if (!el) return;
   const d = data[p.key];
   let h = `<div class="ph"><h2>${files[p.key] ? `<a class="wl" data-link="${esc(files[p.key].path.replace(/\.md$/,""))}" href="#">${esc(p.title)}</a>` : esc(p.title)}</h2><div class="spacer"></div>${files[p.key] ? btn("+ 새 페이지", () => openNewPage({ linkInto: p.key })) + `<a href="${obsLink(files[p.key].path.replace(/\.md$/,""))}">옵시디언</a>` : ""}</div>`;
   if (d.missing){ el.innerHTML = h + missingHtml(p.key); return; }
@@ -971,21 +1009,28 @@ function renderNote(p){
 function renderSched(t){
   const el = document.getElementById("p-sched");
   const d = data.sched;
+  if (!el){ const items = d && !d.missing ? parseSched(d.lines).filter(i => i.date && parseYmd(i.date) >= t).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0) : []; const nx = items[0]; document.getElementById("next").innerHTML = nx ? `다음 일정 <span class="dd ${ddCls(parseYmd(nx.date), t)}">${ddLabel(parseYmd(nx.date), t)}</span><b>${inline(nx.text || "")}</b>` : ""; return; }
   let h = `<div class="ph"><h2>${esc(titleOf("sched"))}</h2><span class="cnt"></span><div class="spacer"></div>${btn("+ 추가", () => openAddSched())}</div>`;
+  h += `<div class="chips">${CATS.map(c => `<button class="chip ${c.list ? "on" : ""}" title="일정 목록에 함께 보이기/빼기" data-act="${act(() => toggleCatList(c.id))}"><i style="background:${c.color}"></i>${esc(c.name)}</button>`).join("")}</div>`;
   if (d.missing){ el.innerHTML = h + missingHtml("sched"); return; }
+  const schedOn = !catOf("sched") || catOf("sched").list;
+  const extra = catListItems(t);
+  const multi = extra.length > 0;
   const items = parseSched(d.lines);
   const dated = items.filter(i => i.date).map((it, idx) => ({ ...it, idx })).sort((a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.idx - b.idx);
   const other = items.filter(i => !i.date);
   const upcoming = dated.filter(i => parseYmd(i.date) >= t);
   const nx = upcoming[0];
   document.getElementById("next").innerHTML = nx ? `다음 일정 <span class="dd ${ddCls(parseYmd(nx.date), t)}">${ddLabel(parseYmd(nx.date), t)}</span><b>${inline(nx.text || "")}</b>` : "";
-  h += dated.map(it => evHtml(it, t, parseYmd(it.date) < t)).join("");
-  if (other.length){
+  const merged = [...(schedOn ? dated.map(it => ({ date: it.date, sched: it })) : []), ...extra].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  h += merged.map(x => x.sched ? evHtml(x.sched, t, parseYmd(x.sched.date) < t, multi ? catColor("sched") : "") : extraHtml(x, t)).join("");
+  if (other.length && schedOn){
     h += `<div class="group">날짜 형식이 아닌 줄</div>` + other.map(it => itemHtml(it, () => editBlock("sched", it.raw, "일정 편집"))).join("");
   }
-  if (!dated.length && !other.length) h += `<div class="empty">예정된 일정이 없습니다.</div>`;
+  if (!merged.length && !(other.length && schedOn)) h += `<div class="empty">예정된 일정이 없습니다.</div>`;
   el.innerHTML = h;
-  el.querySelector(".cnt").textContent = upcoming.length ? `${upcoming.length}건 예정` : "";
+  const nUp = (schedOn ? upcoming.length : 0) + extra.length;
+  el.querySelector(".cnt").textContent = nUp ? `${nUp}건 예정` : "";
 }
 /* ========= 생일 ========= */
 const BDAY_RE = /^(\d{2})-(\d{2})\s+(.+?)(?:\s+\((\d{4})\))?\s*$/;
@@ -1038,6 +1083,7 @@ function insertBday(lines, line){
 }
 function renderBday(){
   const el = document.getElementById("p-bday");
+  if (!el) return;
   const d = data.birth;
   const list = d && !d.missing ? parseBday(d.lines).slice().sort((a, b) => a.md < b.md ? -1 : a.md > b.md ? 1 : 0) : [];
   let h = `<details class="bday" ${bdayOpen ? "open" : ""}><summary class="ph"><h2>생일 목록</h2><span class="cnt">${list.length ? list.length + "명" : ""}</span></summary>`;
@@ -1077,12 +1123,18 @@ const DLISTS = {
   holi: { name: "휴일 목록.md", title: "휴일 목록", dot: "hol", icon: "🔴", ph: "휴일 이름 (예: 성탄절)", unit: "일", open: false },
   pers: { name: "개인 일정.md", title: "개인 일정", dot: "pers", icon: "🟢", ph: "내용 (예: 15:00 치과)", unit: "건", open: true },
 };
-try{ const st = JSON.parse(localStorage.getItem("worklog-dlist-open") || "{}"); for (const k in st) if (DLISTS[k]) DLISTS[k].open = !!st[k]; }catch{}
+let dlistOpenSaved = {};
+try{ dlistOpenSaved = JSON.parse(localStorage.getItem("worklog-dlist-open") || "{}"); for (const k in dlistOpenSaved) if (DLISTS[k]) DLISTS[k].open = !!dlistOpenSaved[k]; }catch{}
 const DLINE_RE = /^(\d{4})-(\d{2})-(\d{2})(?:\s*\([^)]*\))?\s*(.*)$/;
+const YLINE_RE = /^(\d{2})-(\d{2})\s+(.+)$/;
 function parseDList(key){
   const d = data[key];
   if (!d || d.missing) return [];
   const out = [];
+  if (DLISTS[key] && DLISTS[key].yearly){
+    for (let i = fmEnd(d.lines); i < d.lines.length; i++){ const m = d.lines[i].match(YLINE_RE); if (m) out.push({ i, raw: d.lines[i], date: m[1] + "-" + m[2], md: m[1] + "-" + m[2], text: m[3].trim() }); }
+    return out;
+  }
   for (let i = fmEnd(d.lines); i < d.lines.length; i++){
     const m = d.lines[i].match(DLINE_RE);
     if (m) out.push({ i, raw: d.lines[i], date: `${m[1]}-${m[2]}-${m[3]}`, text: m[4].trim() });
@@ -1095,7 +1147,22 @@ function indexDLists(){
   dlistIndex = {};
   for (const key of Object.keys(DLISTS)){ const m = {}; for (const x of parseDList(key)) (m[x.date] = m[x.date] || []).push(x); dlistIndex[key] = m; }
 }
-const dOn = (key, ds) => (dlistIndex[key] && dlistIndex[key][ds]) || [];
+const dOn = (key, ds) => {
+  const m = dlistIndex[key]; if (!m) return [];
+  if (DLISTS[key] && DLISTS[key].yearly){
+    let l = m[ds.slice(5)] || [];
+    if (ds.slice(5) === "02-28" && new Date(+ds.slice(0, 4), 1, 29).getMonth() !== 1) l = l.concat(m["02-29"] || []);
+    return l;
+  }
+  return m[ds] || [];
+};
+/* 매년 반복 날짜(MM-DD)의 오늘 이후 가장 가까운 날 */
+function nextOcc(md, t){
+  let y = t.getFullYear();
+  const mk = yy => { let ds = `${yy}-${md}`; if (md === "02-29" && new Date(yy, 1, 29).getMonth() !== 1) ds = `${yy}-02-28`; return ds; };
+  let ds = mk(y); if (parseYmd(ds) < t) ds = mk(y + 1);
+  return ds;
+}
 /* 날짜: 2026-12-25, 12/25, 12월 25일 (연도 없으면 오늘 이후 가장 가까운 날) */
 function parseDListDate(s){
   const p = parseBdayDate(s);
@@ -1141,14 +1208,15 @@ function renderDList(key){
   const cfg = DLISTS[key], el = document.getElementById("p-" + key);
   if (!el) return;
   const t = todayDate(), today = ymd(t);
-  const list = parseDList(key).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
-  const upcoming = list.filter(x => x.date >= today).length;
-  let h = `<details class="bday" ${cfg.open ? "open" : ""}><summary class="ph"><h2>${cfg.title}</h2><span class="cnt">${list.length ? `${upcoming}${cfg.unit} 남음` : ""}</span></summary>`;
-  h += list.map(x => { const dt = parseYmd(x.date), past = x.date < today;
-    return `<div class="item ${past ? "past" : ""}"><div class="bdate" style="width:auto;min-width:74px"><span class="dot ${cfg.dot}" style="display:inline-block;margin-right:5px;vertical-align:middle"></span>${dt.getFullYear() !== t.getFullYear() ? dt.getFullYear() % 100 + "/" : ""}${dt.getMonth() + 1}/${dt.getDate()} (${wd(dt)})</div><div class="body">${inline(x.text)}</div>
+  const yearly = !!cfg.yearly, color = catColor(key);
+  const list = parseDList(key).map(x => yearly ? { ...x, date: nextOcc(x.md, t) } : x).sort((a, b) => yearly ? (a.md < b.md ? -1 : a.md > b.md ? 1 : 0) : (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const upcoming = yearly ? list.length : list.filter(x => x.date >= today).length;
+  let h = `<details class="bday" ${cfg.open ? "open" : ""}><summary class="ph"><h2>${cfg.title}</h2><span class="cnt">${list.length ? `${upcoming}${cfg.unit}${yearly ? "" : " 남음"}` : ""}</span></summary>`;
+  h += list.map(x => { const dt = parseYmd(x.date), past = !yearly && x.date < today;
+    return `<div class="item ${past ? "past" : ""}"><div class="bdate" style="width:auto;min-width:74px"><span class="dot" style="display:inline-block;margin-right:5px;vertical-align:middle;background:${color}"></span>${yearly ? `${+x.md.slice(0, 2)}/${+x.md.slice(3)}` : `${dt.getFullYear() !== t.getFullYear() ? dt.getFullYear() % 100 + "/" : ""}${dt.getMonth() + 1}/${dt.getDate()} (${wd(dt)})`}</div><div class="body">${inline(x.text)}</div>
       <div class="acts">${btn("편집", () => editDList(key, x))}${btn("삭제", () => delBlock(key, x.raw), "danger")}</div></div>`; }).join("")
     || `<div class="empty">${files[key] ? "등록된 항목이 없습니다." : `${esc(subFor("cal").join("/") + "/" + cfg.name)} 파일은 처음 추가할 때 만들어집니다.`}</div>`;
-  h += `<div class="bdrow"><input class="bdd" data-dd="${key}" placeholder="날짜 (12/25)" autocomplete="off"><input class="bdn" data-dt="${key}" placeholder="${esc(cfg.ph)}" autocomplete="off"><button data-act="${act(() => submitDList(key))}">추가</button></div>`;
+  h += `<div class="bdrow"><input class="bdd" data-dd="${esc(key)}" placeholder="${yearly ? "매년 (12/25)" : "날짜 (12/25)"}" autocomplete="off"><input class="bdn" data-dt="${esc(key)}" placeholder="${esc(cfg.ph)}" autocomplete="off"><button data-act="${act(() => submitDList(key))}">추가</button></div>`;
   h += `</details>`;
   el.innerHTML = h;
   el.querySelector("details").addEventListener("toggle", e => {
@@ -1159,13 +1227,33 @@ function renderDList(key){
 }
 async function submitDList(key){
   const di = document.querySelector(`[data-dd="${key}"]`), ti = document.querySelector(`[data-dt="${key}"]`);
-  const ds = parseDListDate(di.value), text = ti.value.trim();
+  const text = ti.value.trim();
+  if (DLISTS[key].yearly){
+    const p = parseBdayDate(di.value);
+    if (!p){ toast("날짜를 읽지 못했습니다. 예: 12/25"); di.focus(); return; }
+    if (!text){ toast("내용을 입력해 주세요"); ti.focus(); return; }
+    if (!(await ensureDListFile(key))) return;
+    await mutate(key, lines => insertBday(lines, `${p.md} ${text}`));
+    return;
+  }
+  const ds = parseDListDate(di.value);
   if (!ds){ toast("날짜를 읽지 못했습니다. 예: 12/25, 2026-12-25"); di.focus(); return; }
   if (!text){ toast("내용을 입력해 주세요"); ti.focus(); return; }
   if (!(await ensureDListFile(key))) return;
   await mutate(key, lines => insertDList(lines, dLine(ds, text)));
 }
 function editDList(key, x){
+  if (DLISTS[key].yearly){
+    openDialog(DLISTS[key].title + " 편집 — 날짜 내용 (예: 12-25 성탄절)", x.md + " " + x.text, async (val) => {
+      const v = val.trim();
+      if (!v) return delBlock(key, x.raw);
+      const m = v.match(/^(\S+)\s+([\s\S]+)$/);
+      const p = m && parseBdayDate(m[1]);
+      if (!p){ toast("첫 부분을 날짜로 써 주세요 (예: 12-25 성탄절)"); return; }
+      await mutate(key, lines => { if (!replaceRaw(lines, x.raw, `${p.md} ${m[2].replace(/\n/g, " ").trim()}`)) return false; sortBday(lines); });
+    }, async () => delBlock(key, x.raw));
+    return;
+  }
   openDialog(DLISTS[key].title + " 편집 — 날짜 내용 (예: 2026-12-25 성탄절)", x.date + " " + x.text, async (val) => {
     const v = val.trim();
     if (!v) return delBlock(key, x.raw);
@@ -1187,6 +1275,7 @@ function isoWeek(d){
 let calEvents = {};
 function renderCal(t){
   const el = document.getElementById("p-cal");
+  if (!el) return;
   if (!calMonth) calMonth = new Date(t.getFullYear(), t.getMonth(), 1);
   calEvents = {};
   indexBday();
@@ -1194,7 +1283,7 @@ function renderCal(t){
   if (data.sched && !data.sched.missing)
     for (const it of parseSched(data.sched.lines)) if (it.date) (calEvents[it.date] = calEvents[it.date] || []).push(it);
   const y = calMonth.getFullYear(), m = calMonth.getMonth();
-  let h = `<div class="ph"><h2>${y}년 ${m + 1}월 <span style="color:var(--muted);font-weight:500">(${["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][m]})</span></h2><div class="spacer"></div><div class="calnav">
+  let h = `<div class="ph"><h2>${y}년 ${m + 1}월 <span style="color:var(--muted);font-weight:500">(${["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][m]})</span></h2><div class="spacer"></div>${btn("카테고리", () => openCatDlg())}<div class="calnav">
     ${btn("‹", () => { calMonth = new Date(y, m - 1, 1); renderCal(todayDate()); })}
     ${btn("오늘", () => { calMonth = null; renderCal(todayDate()); })}
     ${btn("›", () => { calMonth = new Date(y, m + 1, 1); renderCal(todayDate()); })}</div></div>`;
@@ -1206,10 +1295,12 @@ function renderCal(t){
     const mon = new Date(d); mon.setDate(d.getDate() + 1);   // 주차는 그 줄의 월요일 기준 (기존 Wnn 폴더와 동일)
     h += `<tr><td class="wk">W${pad(isoWeek(mon))}</td>`;
     for (let k = 0; k < 7; k++){
-      const key = ymd(d), evs = calEvents[key] || [], bds = bdaysOn(d), hol = dOn("holi", key), per = dOn("pers", key);
-      const n = evs.length, nb = bds.length, nh = hol.length, np = per.length, any = n || nb || nh || np;
+      const key = ymd(d);
+      const nh = catOf("holi") && catOf("holi").cal ? dOn("holi", key).length : 0;
+      let any = 0, dotsH = "";
+      for (const c of CATS){ if (!c.cal) continue; const n = catItemsOn(c.id, d, key).length; if (n){ any += n; dotsH += dotRunC(n, c.color); } }
       const cls = [d.getMonth() !== m ? "out" : "", +d === +t ? "today" : "", d.getDay() === 0 || nh ? "sun" : "", d.getDay() === 6 && !nh ? "sat" : "", any ? "has" : ""].join(" ");
-      const dots = any ? `<div class="dots">${dotRun(nh, "hol")}${dotRun(n, "")}${dotRun(np, "pers")}${dotRun(nb, "bd")}</div>` : "";
+      const dots = any ? `<div class="dots">${dotsH}</div>` : "";
       h += `<td class="${cls}" ${any ? `data-date="${key}"` : ""}><span class="dn">${d.getDate()}</span>${dots}</td>`;
       d.setDate(d.getDate() + 1);
     }
@@ -1217,6 +1308,14 @@ function renderCal(t){
   }
   h += `</tbody></table>`;
   el.innerHTML = h;
+}
+function catItemsOn(id, d, key){
+  if (id === "sched") return calEvents[key] || [];
+  if (id === "birth") return bdaysOn(d);
+  return dOn(id, key);
+}
+function dotRunC(n, color){
+  return `<span class='dot' style='background:${color}'></span>`.repeat(n > 4 ? 3 : n) + (n > 4 ? `<span class="more" style="color:${color}">+${n - 3}</span>` : "");
 }
 function dotRun(n, c){
   if (!n) return "";
@@ -1226,13 +1325,17 @@ document.addEventListener("mouseover", e => {
   const td = e.target.closest && e.target.closest(".cal td[data-date]");
   const tip = document.getElementById("tip");
   if (!td){ tip.style.display = "none"; return; }
-  const key = td.dataset.date, dt = parseYmd(key), evs = calEvents[key] || [], bds = bdaysOn(dt), hol = dOn("holi", key), per = dOn("pers", key);
-  const cnt = [hol.length ? "휴일" : "", evs.length ? `일정 ${evs.length}건` : "", per.length ? `개인 ${per.length}건` : "", bds.length ? `생일 ${bds.length}명` : ""].filter(Boolean).join(" · ");
-  tip.innerHTML = `<div class="tdate">${dt.getMonth() + 1}월 ${dt.getDate()}일 (${wd(dt)}) · ${cnt}</div>` +
-    hol.map(x => `<div class="thol">🔴 ${inline(x.text)}</div>`).join("") +
-    per.map(x => `<div class="tper">🟢 ${inline(x.text)}</div>`).join("") +
-    bds.map(b => `<div class="tbd">🎂 ${esc(b.name)}</div>`).join("") +
-    evs.map(it => `<div class="tev">${inline(it.text)}${childrenHtml(it.rest)}</div>`).join("");
+  const key = td.dataset.date, dt = parseYmd(key);
+  const cnt = [], rows = [];
+  for (const c of CATS){
+    if (!c.cal) continue;
+    const l = catItemsOn(c.id, dt, key);
+    if (!l.length) continue;
+    cnt.push(`${c.name} ${l.length}`);
+    const dot = `<span class="csrc" style="background:${c.color}"></span>`;
+    rows.push(...l.map(x => c.id === "sched" ? `<div class="tev">${dot}${inline(x.text)}${childrenHtml(x.rest)}</div>` : `<div class="tev">${dot}${c.id === "birth" ? esc(x.name) : inline(x.text)}</div>`));
+  }
+  tip.innerHTML = `<div class="tdate">${dt.getMonth() + 1}월 ${dt.getDate()}일 (${wd(dt)}) · ${cnt.join(" · ")}</div>` + rows.join("");
   tip.style.display = "block";
   const r = td.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
   let x = r.right + 8, yy = r.top;
@@ -1244,12 +1347,38 @@ document.addEventListener("mouseover", e => {
 
 function ddLabel(dt, t){ const n = dayDiff(dt, t); return n === 0 ? "D-day" : n > 0 ? `D-${n}` : `D+${-n}`; }
 function ddCls(dt, t){ const n = dayDiff(dt, t); return n === 0 ? "d0" : n > 0 && n <= 3 ? "d3" : ""; }
-function evHtml(it, t, past){
+function evHtml(it, t, past, color){
   const dt = parseYmd(it.date);
   return `<div class="item ev ${past ? "past" : ""}">
     <div class="date">${dt.getMonth()+1}/${dt.getDate()} (${wd(dt)})</div>
-    <div class="body">${past ? "" : `<span class="dd ${ddCls(dt,t)}">${ddLabel(dt,t)}</span>`}${inline(it.text)}${childrenHtml(it.rest)}</div>
+    <div class="body">${past ? "" : `<span class="dd ${ddCls(dt,t)}">${ddLabel(dt,t)}</span>`}${color ? `<span class="csrc" style="background:${color}"></span>` : ""}${inline(it.text)}${childrenHtml(it.rest)}</div>
     <div class="acts">${btn("편집", () => editBlock("sched", it.raw, "일정 편집", reSortSched))}${btn("삭제", () => delBlock("sched", it.raw), "danger")}</div>
+  </div>`;
+}
+/* 일정 목록에 함께 보일 다른 카테고리 항목 (오늘 이후) */
+function catListItems(t){
+  const today = ymd(t), out = [];
+  for (const c of CATS){
+    if (c.id === "sched" || !c.list) continue;
+    if (c.id === "birth"){
+      if (data.birth && !data.birth.missing) for (const b of parseBday(data.birth.lines)) out.push({ date: nextOcc(b.md, t), text: esc(b.name) + " 생일", raw: true, cat: c, edit: () => editBday(b), del: () => delBlock("birth", b.raw) });
+      continue;
+    }
+    if (!DLISTS[c.id]) continue;
+    for (const x of parseDList(c.id)){
+      const ds = DLISTS[c.id].yearly ? nextOcc(x.md, t) : x.date;
+      if (ds < today) continue;
+      out.push({ date: ds, text: x.text, cat: c, edit: () => editDList(c.id, x), del: () => delBlock(c.id, x.raw) });
+    }
+  }
+  return out;
+}
+function extraHtml(x, t){
+  const dt = parseYmd(x.date);
+  return `<div class="item ev">
+    <div class="date">${dt.getMonth()+1}/${dt.getDate()} (${wd(dt)})</div>
+    <div class="body"><span class="dd ${ddCls(dt,t)}">${ddLabel(dt,t)}</span><span class="csrc" style="background:${x.cat.color}" title="${esc(x.cat.name)}"></span>${x.raw ? x.text : inline(x.text)}</div>
+    <div class="acts">${btn("편집", x.edit)}${btn("삭제", x.del, "danger")}</div>
   </div>`;
 }
 function itemHtml(it, onEdit, extraBtns=""){
@@ -1259,6 +1388,7 @@ function itemHtml(it, onEdit, extraBtns=""){
 
 function renderTodo(){
   const el = document.getElementById("p-todo");
+  if (!el) return;
   const d = data.todo;
   let h = `<div class="ph"><h2>${esc(titleOf("todo"))}</h2><span class="cnt"></span><div class="spacer"></div>${btn("+ 새 페이지", () => openNewPage({ linkInto: "todo" }))}</div>`;
   if (d.missing){ el.innerHTML = h + missingHtml("todo"); return; }
@@ -1275,6 +1405,7 @@ function renderTodo(){
 
 function renderCollab(){
   const el = document.getElementById("p-collab");
+  if (!el) return;
   const d = data.collab;
   let h = `<div class="ph"><h2>${esc(titleOf("collab"))}</h2></div>`;
   if (d.missing){ el.innerHTML = h + missingHtml("collab"); return; }
@@ -1303,6 +1434,7 @@ function renderCollab(){
 
 function renderIdea(){
   const el = document.getElementById("p-idea");
+  if (!el) return;
   const d = data.idea;
   let h = `<div class="ph"><h2>${esc(titleOf("idea"))}</h2><span class="cnt"></span><div class="spacer"></div>${btn("+ 새 페이지", () => openNewPage({ linkInto: "idea" }))}</div>`;
   if (d.missing){ el.innerHTML = h + missingHtml("idea"); return; }
@@ -1326,6 +1458,7 @@ function renderIdea(){
 let doneQuery = "";
 function renderDone(t){
   const el = document.getElementById("p-done");
+  if (!el) return;
   const d = data.done;
   let h = `<div class="ph"><h2>${esc(titleOf("done"))}</h2><span class="cnt"></span></div>`;
   if (d.missing){ el.innerHTML = h + missingHtml("done"); return; }
@@ -1480,6 +1613,7 @@ function siriItems(){
 }
 function renderSiri(){
   const el = document.getElementById("p-siri");
+  if (!el) return;
   const d = data.siri;
   let h = `<div class="ph"><h2>Siri</h2><span class="cnt"></span><div class="spacer"></div><span style="color:var(--muted);font-size:12px">미리알림에서 받은 메모</span></div>`;
   if (!files.siri || d.missing){
@@ -1573,6 +1707,182 @@ document.getElementById("dlgSave").onclick = async () => {
 document.getElementById("dlgDelete").onclick = async () => {
   const fn = dlgDel; document.getElementById("dlg").close();
   if (fn) await fn();
+};
+
+/* ========= 일정 카테고리 =========
+   앱 설정 파일의 「일정 카테고리:」 줄(JSON)에 사람마다 저장 · 색상·달력 표시·일정 목록 포함 */
+const CAT_BUILTIN = [
+  { id: "sched", name: "일정", color: "#4f8cff", type: "date", cal: true, list: true, builtin: true },
+  { id: "holi", name: "휴일", color: "#ef4b4b", type: "date", cal: true, list: false, builtin: true },
+  { id: "pers", name: "개인 일정", color: "#34c26b", type: "date", cal: true, list: false, builtin: true },
+  { id: "birth", name: "생일", color: "#f2c14e", type: "yearly", cal: true, list: false, builtin: true },
+];
+let CATS = CAT_BUILTIN.map(c => ({ ...c }));
+let SETTINGS = {};
+const catOf = id => CATS.find(c => c.id === id);
+const catColor = id => (catOf(id) || {}).color || "#888";
+const COLOR_RE = /^#[0-9a-f]{6}$/i;
+function applyCatSettings(){
+  let saved = [];
+  try{ saved = JSON.parse(SETTINGS["일정 카테고리"] || "[]"); if (!Array.isArray(saved)) saved = []; }catch{ saved = []; }
+  const out = [];
+  for (const s of saved){
+    if (!s || !s.id || out.some(x => x.id === s.id)) continue;
+    const b = CAT_BUILTIN.find(x => x.id === s.id);
+    if (b) out.push({ ...b, color: COLOR_RE.test(s.color) ? s.color : b.color, cal: s.cal !== false, list: s.list === undefined ? b.list : !!s.list });
+    else if (s.name) out.push({ id: String(s.id), name: String(s.name), color: COLOR_RE.test(s.color) ? s.color : "#a78bfa", type: s.type === "yearly" ? "yearly" : "date", cal: s.cal !== false, list: !!s.list });
+  }
+  for (const b of CAT_BUILTIN) if (!out.some(x => x.id === b.id)) out.push({ ...b });
+  CATS = out;
+  for (const k of Object.keys(DLISTS)) if (DLISTS[k].user) delete DLISTS[k];
+  for (const c of CATS) if (!c.builtin) DLISTS[c.id] = { name: c.name + ".md", title: c.name, unit: "건", ph: "내용", open: dlistOpenSaved[c.id] === undefined ? true : !!dlistOpenSaved[c.id], user: true, yearly: c.type === "yearly" };
+}
+function catsJson(list){
+  return JSON.stringify(list.map(c => c.builtin ? { id: c.id, color: c.color, cal: c.cal, list: c.list } : { id: c.id, name: c.name, type: c.type, color: c.color, cal: c.cal, list: c.list }));
+}
+async function saveCats(){
+  const v = catsJson(CATS);
+  SETTINGS["일정 카테고리"] = v;
+  try{ await writeSetting("일정 카테고리", v); }catch(e){ toast("설정을 저장하지 못했습니다: " + e.message); }
+}
+function toggleCatList(id){
+  const c = catOf(id); if (!c) return;
+  c.list = !c.list;
+  render(); saveCats();
+}
+let catDraft = [];
+function openCatDlg(){
+  catDraft = CATS.map(c => ({ ...c }));
+  drawCatList();
+  document.getElementById("catNewName").value = "";
+  document.getElementById("catDlg").showModal();
+}
+function drawCatList(){
+  document.getElementById("catList").innerHTML = catDraft.map((c, i) => `<div class="catrow" data-i="${i}">
+    <input type="color" value="${c.color}" data-k="color">
+    <span class="cn">${esc(c.name)} <span class="ct">${c.type === "yearly" ? "매년 반복" : "날짜 지정"}${c.builtin ? "" : " · 직접 만듦"}</span></span>
+    <label><input type="checkbox" data-k="cal" ${c.cal ? "checked" : ""}>달력</label>
+    <label><input type="checkbox" data-k="list" ${c.list ? "checked" : ""}>일정 목록</label>
+    <button data-k="up" title="위로">↑</button><button data-k="down" title="아래로">↓</button>
+    ${c.builtin ? "" : `<button class="danger" data-k="del" title="카테고리를 목록에서 뺍니다 (파일은 그대로 남습니다)">빼기</button>`}
+  </div>`).join("");
+}
+document.getElementById("catList").addEventListener("input", e => {
+  const row = e.target.closest(".catrow"); if (!row) return;
+  const c = catDraft[+row.dataset.i], k = e.target.dataset.k;
+  if (k === "color") c.color = e.target.value;
+  else if (k === "cal" || k === "list") c[k] = e.target.checked;
+});
+document.getElementById("catList").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const i = +b.closest(".catrow").dataset.i, k = b.dataset.k;
+  if (k === "up" && i > 0) [catDraft[i - 1], catDraft[i]] = [catDraft[i], catDraft[i - 1]];
+  else if (k === "down" && i < catDraft.length - 1) [catDraft[i + 1], catDraft[i]] = [catDraft[i], catDraft[i + 1]];
+  else if (k === "del"){ if (!confirm(`「${catDraft[i].name}」 카테고리를 뺄까요?\n파일(${catDraft[i].name}.md)은 지우지 않고 그대로 둡니다.`)) return; catDraft.splice(i, 1); }
+  else return;
+  drawCatList();
+});
+document.getElementById("catAdd").onclick = () => {
+  const inp = document.getElementById("catNewName"), name = inp.value.trim().replace(/\s+/g, " ");
+  if (!name){ toast("이름을 입력해 주세요"); inp.focus(); return; }
+  if (/[\\/:*?"<>|#^\[\]]/.test(name) || name.startsWith(".")){ toast("이름에 / \\ : * ? \" < > | # ^ [ ] 는 쓸 수 없습니다"); return; }
+  const taken = new Set([...catDraft.map(c => c.name), "생일 목록", "휴일 목록", "개인 일정", "앱 설정", "식수 계획", "인원 목록"]);
+  if (taken.has(name)){ toast("같은 이름이 이미 있습니다"); return; }
+  catDraft.push({ id: "cat_" + Date.now().toString(36), name, type: document.getElementById("catNewType").value === "yearly" ? "yearly" : "date", color: document.getElementById("catNewColor").value, cal: true, list: true });
+  inp.value = "";
+  const pal = ["#a78bfa", "#00bcd4", "#ff8a3d", "#e85d9e", "#8bc34a", "#9e9e9e", "#5c6bc0", "#d4a373"];
+  const used = new Set(catDraft.map(c => c.color.toLowerCase()));
+  document.getElementById("catNewColor").value = pal.find(c => !used.has(c)) || pal[0];
+  drawCatList();
+};
+document.getElementById("catNewName").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing){ e.preventDefault(); document.getElementById("catAdd").click(); } });
+document.getElementById("catCancel").onclick = () => document.getElementById("catDlg").close();
+document.getElementById("catSave").onclick = async () => {
+  document.getElementById("catDlg").close();
+  SETTINGS["일정 카테고리"] = catsJson(catDraft);
+  applyCatSettings();
+  for (const c of CATS) if (!c.builtin && !files[c.id]){
+    const f = await findDataFile(DLISTS[c.id].name, "cal");
+    if (f) files[c.id] = f;
+    await loadKey(c.id);
+  }
+  render();
+  try{ await writeSetting("일정 카테고리", SETTINGS["일정 카테고리"]); setStatus("카테고리 저장됨 " + timeNow()); }catch(e){ toast("설정을 저장하지 못했습니다: " + e.message); }
+};
+
+/* ========= 레이아웃 =========
+   앱 설정 파일의 「레이아웃:」 줄(JSON) · 순서(ord)·열(col)·숨김(hide)은 내 모든 기기 공통, 열 수(cols)는 기기 종류별 */
+let LAYOUT = {};
+const DEV_GROUP = HOST && HOST.isMobile ? "mobile" : "desktop";
+function applyLayoutSettings(){
+  try{ LAYOUT = JSON.parse(SETTINGS["레이아웃"] || "{}") || {}; }catch{ LAYOUT = {}; }
+  applyColCount();
+}
+function colCount(){ const n = +((LAYOUT.cols || {})[DEV_GROUP]); return n >= 1 && n <= 3 ? n : (DEV_GROUP === "mobile" ? 1 : 3); }
+function applyColCount(){
+  const n = colCount(), r = document.documentElement;
+  r.classList.toggle("onecol", n === 1);
+  r.classList.toggle("twocol", n === 2);
+}
+function layoutUnits(){
+  const u = [];
+  for (const p of panels){
+    u.push({ key: p.key, title: p.title || titleOf(p.key), col: p.type === "sched" ? 1 : p.type === "done" ? 3 : 2, p });
+    if (p.type === "sched"){
+      u.push({ key: "cal", title: "달력", col: 1 });
+      u.push({ key: "bday", title: "생일 목록", col: 1 });
+      for (const k of Object.keys(DLISTS)) u.push({ key: k, title: DLISTS[k].title, col: 1 });
+    }
+  }
+  return u;
+}
+function arrangeUnits(lay = LAYOUT){
+  const units = layoutUnits(), keys = units.map(x => x.key);
+  const ord = (lay.ord || []).filter((k, i, a) => keys.includes(k) && a.indexOf(k) === i);
+  units.forEach((x, i) => { if (!ord.includes(x.key)){ const at = i ? ord.indexOf(units[i - 1].key) + 1 : 0; ord.splice(at, 0, x.key); } });
+  return { units, ord };
+}
+let layDraft = null;
+function openLayDlg(){
+  const { ord } = arrangeUnits();
+  layDraft = { ord, col: { ...(LAYOUT.col || {}) }, hide: new Set(LAYOUT.hide || []), n: colCount() };
+  document.getElementById("layDev").textContent = (DEV_GROUP === "mobile" ? "아이폰·아이패드" : "맥·PC") + "의 열 수";
+  document.getElementById("layCols").value = String(layDraft.n);
+  drawLay();
+  document.getElementById("layDlg").showModal();
+}
+function drawLay(){
+  const units = layoutUnits(), colOf = k => Math.min(3, Math.max(1, layDraft.col[k] || (units.find(x => x.key === k) || {}).col || 2));
+  const names = ["왼쪽 열", "가운데 열", "오른쪽 열"];
+  document.getElementById("layCols3").innerHTML = [1, 2, 3].map(c => `<div class="laycol"><h4>${names[c - 1]}</h4>${layDraft.ord.filter(k => colOf(k) === c).map(k => { const u = units.find(x => x.key === k); const off = layDraft.hide.has(k);
+    return `<div class="layrow ${off ? "off" : ""}" data-k="${esc(k)}"><span>${esc(u ? u.title : k)}</span><button data-a="up">↑</button><button data-a="down">↓</button><button data-a="left" ${c === 1 ? "disabled" : ""}>←</button><button data-a="right" ${c === 3 ? "disabled" : ""}>→</button><button data-a="eye" title="보이기/숨기기">${off ? "숨김" : "👁"}</button></div>`; }).join("") || `<div class="note">비어 있음</div>`}</div>`).join("");
+  layDraft.colOf = colOf;
+}
+document.getElementById("layCols3").addEventListener("click", e => {
+  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const k = b.closest(".layrow").dataset.k, a = b.dataset.a, colOf = layDraft.colOf, c = colOf(k), ord = layDraft.ord;
+  if (a === "eye"){ layDraft.hide.has(k) ? layDraft.hide.delete(k) : layDraft.hide.add(k); }
+  else if (a === "left" || a === "right"){ layDraft.col[k] = c + (a === "left" ? -1 : 1); }
+  else {
+    const same = ord.filter(x => colOf(x) === c), j = same.indexOf(k), other = same[a === "up" ? j - 1 : j + 1];
+    if (!other) return;
+    const i1 = ord.indexOf(k), i2 = ord.indexOf(other);
+    [ord[i1], ord[i2]] = [ord[i2], ord[i1]];
+  }
+  drawLay();
+});
+document.getElementById("btnLayout").onclick = () => { if (!panels.length){ toast("업무일지를 먼저 불러와 주세요"); return; } openLayDlg(); };
+document.getElementById("layCancel").onclick = () => document.getElementById("layDlg").close();
+document.getElementById("layReset").onclick = () => { layDraft.ord = layoutUnits().map(x => x.key); layDraft.col = {}; layDraft.hide = new Set(); document.getElementById("layCols").value = DEV_GROUP === "mobile" ? "1" : "3"; drawLay(); };
+document.getElementById("laySave").onclick = async () => {
+  document.getElementById("layDlg").close();
+  const units = layoutUnits(), col = {};
+  for (const [k, v] of Object.entries(layDraft.col)){ const u = units.find(x => x.key === k); if (u && v !== u.col) col[k] = v; }
+  LAYOUT = { ...LAYOUT, ord: layDraft.ord, col, hide: [...layDraft.hide], cols: { ...(LAYOUT.cols || {}), [DEV_GROUP]: +document.getElementById("layCols").value } };
+  const v = JSON.stringify(LAYOUT);
+  SETTINGS["레이아웃"] = v;
+  applyColCount(); render();
+  try{ await writeSetting("레이아웃", v); setStatus("레이아웃 저장됨 " + timeNow()); }catch(e){ toast("레이아웃을 저장하지 못했습니다: " + e.message); }
 };
 
 /* ========= 공통 UI ========= */
