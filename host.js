@@ -201,11 +201,16 @@
       const p = this._p; let parts = [], bin = false;
       return {
         write: async d => {
-          if (d && typeof d === "object" && "data" in d && !(d instanceof Blob)) d = d.data;
+          // 앱은 iframe 안이라 Blob·ArrayBuffer가 다른 창 것: instanceof 대신 모양으로 구분
+          const tag = Object.prototype.toString.call(d);
+          const isBlob = !!d && typeof d === "object" && typeof d.arrayBuffer === "function" && typeof d.size === "number";
+          if (d && typeof d === "object" && "data" in d && !isBlob) { d = d.data; }
+          const tag2 = Object.prototype.toString.call(d), isBlob2 = !!d && typeof d === "object" && typeof d.arrayBuffer === "function" && typeof d.size === "number";
           if (typeof d === "string") parts.push(d);
-          else if (d instanceof Blob) { bin = true; parts.push(new Uint8Array(await d.arrayBuffer())); }
-          else if (d instanceof ArrayBuffer) { bin = true; parts.push(new Uint8Array(d)); }
-          else if (ArrayBuffer.isView(d)) { bin = true; parts.push(new Uint8Array(d.buffer, d.byteOffset, d.byteLength)); }
+          else if (isBlob2) { bin = true; parts.push(new Uint8Array(await d.arrayBuffer())); }
+          else if (tag2 === "[object ArrayBuffer]") { bin = true; parts.push(new Uint8Array(d)); }
+          else if (ArrayBuffer.isView(d) || (d && d.buffer && typeof d.byteLength === "number")) { bin = true; parts.push(new Uint8Array(d.buffer, d.byteOffset, d.byteLength)); }
+          else if (d != null) throw new Error("알 수 없는 쓰기 형식: " + tag);
         },
         close: async () => {
           if (!bin) return vfs.writeText(p, parts.join(""));

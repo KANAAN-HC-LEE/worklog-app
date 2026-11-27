@@ -245,7 +245,14 @@ a.tag:hover{text-decoration:none;background:rgba(139,124,246,.32)}
 .embbox{display:block;border-left:3px solid var(--accent);background:var(--panel2);border-radius:6px;padding:6px 10px;margin:6px 0;font-weight:400;cursor:default}
 .embbox .et{font-size:12px;color:var(--muted);margin-bottom:4px}
 .embbox .el{white-space:pre-wrap}
-img.embimg{display:block;max-width:100%;max-height:70vh;border-radius:6px;margin:6px 0}
+img.embimg{display:block;max-width:100%;max-height:70vh;border-radius:6px;margin:6px 0;cursor:zoom-in}
+#main img.embimg{max-height:200px;width:auto;max-width:100%}
+#imgView{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:12px;cursor:zoom-out}
+#imgView[hidden]{display:none}
+#imgView img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+#dlgPhoto{display:inline-flex;align-items:center;gap:6px}
+#dlgPhoto[hidden]{display:none}
+#dlgPhotoOrig{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:3px}
 #pdfView{display:grid;grid-template-columns:minmax(220px,22%) 1fr;gap:14px;padding:14px 20px;height:calc(100vh - 70px);box-sizing:border-box}
 .pdfside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;min-height:0}
 .pdfh{display:flex;align-items:center;gap:6px;margin-bottom:8px}
@@ -473,6 +480,7 @@ pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
   <div class="lay3" id="layCols3"></div>
   <div class="row"><button id="layReset">기본값으로</button><div class="spacer" style="flex:1"></div><button id="layCancel">취소</button><button class="primary" id="laySave">저장</button></div>
 </dialog>
+<div id="imgView" hidden><img alt=""></div>
 <dialog id="dlg">
   <h3 id="dlgTitle">편집</h3>
   <textarea id="dlgText" spellcheck="false"></textarea>
@@ -480,6 +488,7 @@ pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
   <div class="note">Tab 키로 들여쓰기(하위 항목)를 넣을 수 있습니다. 내용을 모두 지우고 저장하면 삭제됩니다.</div>
   <div class="row">
     <button class="danger" id="dlgDelete">삭제</button>
+    <span id="dlgPhoto"><button id="dlgPhotoBtn" title="사진을 골라 이 항목 아래에 넣습니다">📷 사진</button><label id="dlgPhotoOrig" title="체크하면 크기를 줄이지 않고 원본 그대로 올립니다"><input type="checkbox" id="dlgPhotoOrigChk">원본</label><input type="file" id="dlgPhotoFile" accept="image/*" multiple hidden></span>
     <div class="spacer" style="flex:1"></div>
     <button id="dlgCancel">취소</button>
     <button class="primary" id="dlgSave">저장 (⌘↵)</button>
@@ -1021,6 +1030,7 @@ function render(){
     else renderNote(p);
   }
   if (pageKey && pageOpen() && pageMode === "view") renderPage();
+  setTimeout(() => hydrateImages(document.getElementById("main")), 0);
 }
 function renderNote(p){
   const el = document.getElementById("p-" + p.key);
@@ -1558,7 +1568,7 @@ function editBlock(key, raw, title, after, tidy){
   openDialog(title, raw, async (val) => {
     const v = val.replace(/\r\n/g, "\n").replace(/\s+$/,"");
     await mutate(key, lines => { if (!replaceRaw(lines, raw, v, tidy)) return false; if (after) after(lines); });
-  }, async () => delBlock(key, raw, tidy));
+  }, async () => delBlock(key, raw, tidy), { photo: true });
 }
 function delBlock(key, raw, tidy){
   if (!confirm("이 항목을 삭제할까요?\n\n" + raw)) return;
@@ -1596,7 +1606,7 @@ function openAddSched(){
     const r = dlgRepValue(); if (!r) return;
     const all = [withRep(schedLine(p.date, p.rest), r), ...lines.slice(1)];
     await mutate("sched", L => insertSched(L, p.date, all));
-  }, null, { repeat: true });
+  }, null, { repeat: true, photo: true });
 }
 function editSched(it){
   const L = it.raw.split("\n"), sp = splitRep(L[0]);
@@ -1610,7 +1620,7 @@ function editSched(it){
     if (p) nl[0] = schedLine(p.date, p.rest);
     nl[0] = withRep(nl[0], p ? r : null);
     await mutate("sched", X => { if (!replaceRaw(X, it.raw, nl.join("\n"))) return false; reSortSched(X); });
-  }, async () => delBlock("sched", it.raw), { repeat: true, rep: sp.rep, until: sp.until });
+  }, async () => delBlock("sched", it.raw), { repeat: true, photo: true, rep: sp.rep, until: sp.until });
 }
 function addTodo(text){ return mutate("todo", lines => insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), text.split("\n"))); }
 function addIdea(text){ return mutate("idea", lines => insertAfterContent(lines, fmEnd(lines), bodyEnd(lines), ["", ...text.split("\n")])); }
@@ -1733,6 +1743,7 @@ let dlgSave = null, dlgDel = null;
 function openDialog(title, text, onSave, onDelete, opts){
   const d = document.getElementById("dlg");
   const rp = document.getElementById("dlgRep");
+  document.getElementById("dlgPhoto").hidden = !(opts && opts.photo);
   rp.hidden = !(opts && opts.repeat);
   if (opts && opts.repeat){ document.getElementById("dlgRepSel").value = opts.rep || ""; document.getElementById("dlgRepUntil").value = opts.until || ""; document.getElementById("dlgUntilWrap").hidden = !opts.rep; }
   document.getElementById("dlgTitle").textContent = title;
@@ -3245,6 +3256,93 @@ document.addEventListener("click", e => {
   const em = e.target.closest && e.target.closest(".emb:not(.embbox)");
   if (em && !e.target.closest(".embbox")){ const fr = em.closest("[data-from]"); openPageLink(em.dataset.emb, fr ? fr.dataset.from : ""); }
 });
+/* 그림 파일 → 화면에 쓸 주소 (한 번 만든 주소는 다시 씀) */
+const imgUrlCache = new Map();
+async function imgUrl(a){
+  const key = a.path || a.name;
+  if (imgUrlCache.has(key)) return imgUrlCache.get(key);
+  const f = await (await a.dir.getFileHandle(a.name)).getFile();
+  const ext = (a.name.match(/\.(\w+)$/) || [])[1] || "";
+  const type = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", bmp: "image/bmp", heic: "image/heic" }[ext.toLowerCase()] || "";
+  const blob = f instanceof Blob ? f : new Blob([await f.arrayBuffer()], { type });
+  const url = URL.createObjectURL(blob);
+  imgUrlCache.set(key, url);
+  return url;
+}
+/* 업무일지 화면의 ![[그림]]만 그림으로 바꾼다 (노트 임베드는 그대로 📎) */
+async function hydrateImages(root){
+  if (!root) return;
+  const spans = [...root.querySelectorAll(".emb")].filter(x => !x.dataset.done && IMG_EXT.test(x.dataset.emb.split("|")[0].trim()));
+  if (!spans.length) return;
+  if (!vIndex) await buildIndex();
+  for (const sp of spans){
+    sp.dataset.done = "1";
+    const t = sp.dataset.emb.split("|")[0].trim();
+    const a = vIndex.assets.get(nfc(t.split("/").pop()));
+    if (!a) continue;
+    try{
+      const url = await imgUrl(a);
+      const img = document.createElement("img"); img.className = "embimg"; img.src = url; img.alt = t; img.loading = "lazy";
+      sp.replaceWith(img);
+    }catch(e){ sp.title = "사진을 아직 받지 못했습니다 (인터넷 연결 후 다시 보입니다)"; sp.dataset.done = ""; }
+  }
+}
+/* 그림 누르면 크게 보기 */
+document.addEventListener("click", e => {
+  const im = e.target.closest && e.target.closest("img.embimg");
+  if (!im) return;
+  e.preventDefault(); e.stopPropagation();
+  const v = document.getElementById("imgView"); v.querySelector("img").src = im.src; v.hidden = false;
+}, true);
+document.getElementById("imgView").onclick = () => { document.getElementById("imgView").hidden = true; };
+/* 사진 올리기: 긴 쪽 1600px JPEG로 줄여서 (원본 체크 시 그대로) 기준 폴더/사진/ 에 저장 */
+const PHOTO_MAX = 1600, PHOTO_Q = 0.82, PHOTO_LIMIT = 25 * 1024 * 1024;
+async function shrinkImage(file){
+  let bmp;
+  try{ bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch{ bmp = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("이 사진 형식은 읽을 수 없습니다")); i.src = URL.createObjectURL(file); }); }
+  const w0 = bmp.width, h0 = bmp.height, k = Math.min(1, PHOTO_MAX / Math.max(w0, h0));
+  const c = document.createElement("canvas"); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("사진을 줄이지 못했습니다")), "image/jpeg", PHOTO_Q));
+}
+async function savePhoto(file, original){
+  const t = new Date(), stamp = `${ymd(t)} ${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}`;
+  let blob = file, ext = ((file.name || "").match(/\.(\w+)$/) || [])[1] || "jpg";
+  if (!original || /^heic$/i.test(ext)){ blob = await shrinkImage(file); ext = "jpg"; }
+  if (blob.size > PHOTO_LIMIT) throw new Error("사진이 25MB보다 큽니다. 「원본」 체크를 끄고 올려 주세요.");
+  const dir = await mainDir.getDirectoryHandle("사진", { create: true });
+  let name = `사진 ${stamp}.${ext.toLowerCase()}`, n = 1;
+  while (await hasFile(dir, name)) name = `사진 ${stamp}-${++n}.${ext.toLowerCase()}`;
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await w.write(blob); await w.close();
+  const path = mainPrefix() + "사진/" + name;
+  if (vIndex) vIndex.assets.set(nfc(name), { dir, name, path });
+  imgUrlCache.set(path, URL.createObjectURL(blob));
+  return name;
+}
+document.getElementById("dlgPhotoBtn").onclick = e => { e.preventDefault(); document.getElementById("dlgPhotoFile").click(); };
+document.getElementById("dlgPhotoFile").addEventListener("change", async e => {
+  const list = [...e.target.files]; e.target.value = "";
+  if (!list.length) return;
+  const ta = document.getElementById("dlgText"), orig = document.getElementById("dlgPhotoOrigChk").checked;
+  const b = document.getElementById("dlgPhotoBtn"); b.disabled = true;
+  try{
+    for (let i = 0; i < list.length; i++){
+      b.textContent = `올리는 중 ${i + 1}/${list.length}`;
+      const name = await savePhoto(list[i], orig);
+      // 지금 줄 끝 다음 줄에 하위 항목으로 넣는다
+      const v = ta.value, pos = ta.selectionEnd;
+      let eol = v.indexOf("\n", pos); if (eol < 0) eol = v.length;
+      const lineStart = v.lastIndexOf("\n", eol - 1) + 1, cur = v.slice(lineStart, eol);
+      const ins = cur.trim() ? "\n" + (cur.match(/^\t*/)[0]) + "\t![[" + name + "]]" : "![[" + name + "]]";
+      ta.value = v.slice(0, eol) + ins + v.slice(eol);
+      ta.selectionStart = ta.selectionEnd = eol + ins.length;
+    }
+    toast(`사진 ${list.length}장을 넣었습니다. 「저장」을 눌러야 항목에 남습니다.`);
+  }catch(err){ toast("사진을 올리지 못했습니다: " + err.message); }
+  finally{ b.disabled = false; b.textContent = "📷 사진"; }
+});
 /* ![[임베드]]: 노트는 내용을, 그림은 그림을 그 자리에 보여준다 (한 단계만) */
 const IMG_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|heic)$/i;
 async function hydrateEmbeds(root, from){
@@ -3258,8 +3356,7 @@ async function hydrateEmbeds(root, from){
         if (!vIndex) await buildIndex();
         const a = vIndex.assets.get(nfc(t.split("/").pop()));
         if (!a) continue;
-        const f = await (await a.dir.getFileHandle(a.name)).getFile();
-        const url = URL.createObjectURL(f);
+        const url = await imgUrl(a);
         const img = document.createElement("img"); img.className = "embimg"; img.src = url; img.alt = t;
         sp.replaceWith(img);
         continue;
