@@ -287,7 +287,40 @@ img.embimg{display:block;max-width:100%;max-height:70vh;border-radius:6px;margin
 .pdfside.htmlclosed .htmlsec{flex:0 0 auto}
 .pdfside.pdfclosed .htmlsec{flex:1 1 auto}
 .pdfside.pdfclosed.htmlclosed .htmlsec{flex:0 0 auto}
-#pdfFrameWrap{flex:1;min-height:0}
+#pdfFrameWrap{flex:1;min-height:0;overflow:auto}
+#dList{overflow:auto;flex:1;min-height:80px}
+#dTags{margin:0 0 6px}
+#dTags:empty{display:none}
+.dcat{display:flex;align-items:center;gap:4px;padding:6px 4px;border-radius:6px;font-weight:600;font-size:13px;cursor:pointer;color:var(--text);user-select:none}
+.dcat .tri{width:12px;color:var(--muted);display:inline-block;transition:transform .15s;flex:none}
+.dcat.closed .tri{transform:rotate(-90deg)}
+.dcat.drop{background:var(--accent);color:#fff}
+.dcat .cnt{color:var(--muted);font-weight:400;font-size:12px}
+.dcat.auto .dcn{color:var(--muted)}
+.dcat .hx,.ditem .hx{display:none;font-size:11px;padding:2px 6px;flex:none}
+.dcat:hover .hx,.ditem:hover .hx{display:inline-block}
+.ditem{display:flex;align-items:center;gap:3px;border-radius:6px}
+.ditem:hover{background:var(--panel2)}
+.ditem.on{background:var(--accent)}
+.ditem.on .dn,.ditem.on .dn small{color:#fff}
+.ditem .dn,.dfolder .dn{flex:1;min-width:0;display:block;text-align:left;border:none;background:none;padding:6px;color:var(--text);font-size:13px;line-height:1.35;cursor:pointer;word-break:break-all}
+.ditem .dn small{display:block;color:var(--muted);font-size:11px}
+.dbadge{font-size:11px;margin-left:5px;color:var(--muted)}
+.dbadge.bad{color:var(--danger)}
+.dbadge.ok{color:#3fb27f}
+.dfolder{padding:10px}
+.dfolder .dn{border-bottom:1px solid var(--line);border-radius:0;padding:9px 6px}
+.dfolder .dn.on{background:var(--panel2)}
+.dmedia{display:flex;align-items:center;justify-content:center;height:100%;padding:10px;box-sizing:border-box}
+.dmedia img,.dmedia video{max-width:100%;max-height:100%;object-fit:contain}
+.dtext{margin:0;padding:14px;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.5}
+.dpath{padding:18px;display:flex;flex-direction:column;gap:10px}
+.dpath code{background:var(--panel2);padding:8px 10px;border-radius:6px;word-break:break-all}
+#dItemDlg input,#dItemDlg select{width:100%}
+@media (hover:none),(pointer:coarse){.dcat .hx,.ditem .hx{display:inline-block}}
+.onecol #pdfView .pdfside{max-height:none}
+@media (max-width:720px){#pdfView .pdfside{max-height:none}}
+.onecol #pdfView{grid-template-rows:auto minmax(70vh,auto)}
 #pdfFrameWrap iframe{width:100%;height:100%;border:0;background:#525659}
 .mealbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .grip{color:#5d5d64;cursor:grab;margin-right:6px;font-size:11px;letter-spacing:-2px}
@@ -396,7 +429,7 @@ pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
 <div id="app" hidden>
 <header>
   <div class="toprow">
-    <nav class="tabs"><button data-tab="journal" class="on">업무일지</button><button data-tab="memo">메모</button><button data-tab="meal">식수인원관리</button><button data-tab="pdf">PDF · HTML</button></nav>
+    <nav class="tabs"><button data-tab="journal" class="on">업무일지</button><button data-tab="memo">메모</button><button data-tab="meal">식수인원관리</button><button data-tab="pdf">자료</button></nav>
     <div class="today" id="today"></div>
     <div class="next" id="next"></div>
     <div class="spacer"></div>
@@ -430,23 +463,15 @@ pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
 <div id="mealView" hidden></div>
 <div id="pdfView" hidden>
   <aside class="pdfside">
-    <div class="pdfh"><button class="fold" id="pdfFold" title="PDF 목록 접기/펴기"><span class="tri">▾</span> PDF</button><span id="pdfCnt" class="cnt"></span><div class="spacer" style="flex:1"></div><button id="pdfReload" title="목록 다시 읽기">새로고침</button></div>
-    <input id="pdfSearch" placeholder="PDF · HTML 이름 검색" autocomplete="off">
-    <div id="pdfList"></div>
-    <div class="htmlsec">
-      <div class="pdfh"><button class="fold" id="htmlFold" title="HTML 목록 접기/펴기"><span class="tri">▾</span> HTML</button><span id="htmlCnt" class="cnt"></span><div class="spacer" style="flex:1"></div><button id="htmlAddBtn">+ 추가</button></div>
-      <div id="htmlAdd" hidden>
-        <input id="htmlName" placeholder="표시 이름 (비우면 파일 이름)" autocomplete="off">
-        <input id="htmlPath" placeholder="경로 붙여넣기: /Users/…/파일.html" autocomplete="off">
-        <div class="note">Finder에서 파일을 고르고 ⌥⌘C 를 누르면 경로가 복사됩니다. 볼트 안 파일은 볼트 기준 경로(예: 폴더/파일.html)도 됩니다.</div>
-        <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px"><button id="htmlCancel">취소</button><button class="primary" id="htmlSave">저장</button></div>
-      </div>
-      <div id="htmlList"></div>
-    </div>
+    <div class="pdfh"><b style="font-size:15px">자료</b><span id="dCnt" class="cnt"></span><div class="spacer" style="flex:1"></div><button class="primary" id="dAddBtn">+ 자료</button><button id="dCatBtn">+ 카테고리</button></div>
+    <input id="pdfSearch" placeholder="이름 · 경로 · #태그 검색" autocomplete="off">
+    <div id="dTags" class="chips"></div>
+    <div id="dList"></div>
+    <div class="pdfh" style="margin:8px 0 0"><button id="dCheck" title="웹 주소가 열리는지, 볼트 파일이 있는지 확인합니다">링크 확인</button><div class="spacer" style="flex:1"></div><button id="pdfReload" title="목록 다시 읽기">새로고침</button></div>
   </aside>
   <section class="pdfmain">
     <div class="pdfbar"><button id="sideToggle" title="왼쪽 목록 숨기기/보이기">◀ 목록 숨기기</button><b id="pdfName"></b><div class="spacer" style="flex:1"></div><button id="pdfNewTab" hidden>새 탭에서 열기</button></div>
-    <div id="pdfFrameWrap"><div class="empty" style="padding:20px">왼쪽 목록에서 PDF를 고르세요.</div></div>
+    <div id="pdfFrameWrap"><div class="empty" style="padding:20px">왼쪽 목록에서 자료를 고르세요. PDF·HTML·사진·동영상·글 파일은 여기서 열립니다.</div></div>
   </section>
 </div>
 <div id="tip"></div>
@@ -479,6 +504,16 @@ pre.out{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
   <div class="note">↑↓로 순서, ←→로 열을 옮기고, 👁로 보이기/숨기기를 정합니다. 1열 화면에서는 왼쪽 → 가운데 → 오른쪽 순서로 위에서 아래로 이어집니다. 순서와 숨기기는 내 모든 기기에 같이 적용되고, 열 수는 기기 종류(맥·PC / 아이폰·아이패드)마다 따로 저장됩니다.</div>
   <div class="lay3" id="layCols3"></div>
   <div class="row"><button id="layReset">기본값으로</button><div class="spacer" style="flex:1"></div><button id="layCancel">취소</button><button class="primary" id="laySave">저장</button></div>
+</dialog>
+<dialog id="dItemDlg">
+  <h3 id="dDlgTitle">자료 추가</h3>
+  <label class="mdl">이름</label><input id="dName" autocomplete="off" placeholder="비우면 파일 이름">
+  <label class="mdl">위치 — 웹 주소, 볼트 경로, 또는 PC 경로</label><input id="dLoc" list="dLocList" autocomplete="off" placeholder="https://… · 0. 메인/자료/양식.pdf · /Users/…/파일.xlsx"><datalist id="dLocList"></datalist>
+  <div class="note" id="dLocKind"></div>
+  <label class="mdl">카테고리</label><select id="dCatSel"></select>
+  <label class="mdl">태그 (띄어쓰기로 구분)</label><input id="dTagsIn" autocomplete="off" placeholder="#양식 #회의">
+  <div class="note">맥 Finder에서 파일을 고르고 ⌥⌘C 를 누르면 전체 경로가 복사됩니다. 볼트 경로는 입력하면 목록에서 고를 수 있습니다. 목록만 바뀌고 실제 파일은 건드리지 않습니다.</div>
+  <div class="row"><button class="danger" id="dDel">목록에서 빼기</button><div class="spacer" style="flex:1"></div><button id="dCancel">취소</button><button class="primary" id="dSave">저장</button></div>
 </dialog>
 <div id="imgView" hidden><img alt=""></div>
 <dialog id="dlg">
@@ -2852,197 +2887,486 @@ function addLinkInto(key, link){
 }
 
 
-/* ========= PDF 탭: 볼트 맨 위 "pdf" 폴더(하위 폴더 포함)의 PDF를 골라 보기 ========= */
+/* ========= 자료 탭 =========
+   목록 파일: 기준 폴더의 자료 폴더/「자료 목록.md」 — "## 카테고리/하위" 제목 아래 한 줄에 하나:
+     - 이름 | 위치 #태그 #태그
+   위치: https://… 링크 · /Users/… 또는 C:\… PC 경로 · [[노트]] · 그 밖은 볼트 기준 경로 (끝이 / 이면 폴더)
+   목록만 바꾸고 실제 파일은 건드리지 않는다. 볼트 「pdf」 폴더의 PDF는 「📁 pdf 폴더」에 자동으로 보인다. */
+const DATA_LIST_NAME = "자료 목록.md";
+const HTML_LIST_NAME = "HTML 목록.md";
+const D_OPENABLE = /\.(pdf|html?|txt|md|csv|json|log|jpe?g|png|gif|webp|svg|mp4|mov|mp3|m4a|wav)$/i;
+const D_MIME = { pdf: "application/pdf", html: "text/html;charset=utf-8", htm: "text/html;charset=utf-8", txt: "text/plain;charset=utf-8", md: "text/plain;charset=utf-8", csv: "text/plain;charset=utf-8", json: "text/plain;charset=utf-8", log: "text/plain;charset=utf-8", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", mp4: "video/mp4", mov: "video/quicktime", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav" };
 const PDF_DIR = "pdf";
-let pdfFiles = [], pdfCur = null, pdfUrl = null, pdfQuery = "", pdfDirName = PDF_DIR;
-try{ pdfCur = localStorage.getItem("worklog-pdf") || null; }catch{}
+let dItems = [], dCats = [], dQuery = "", dTag = "", dCur = null, dChecks = {}, dLoaded = false;
+let pdfFiles = [], pdfDirName = PDF_DIR, pdfUrl = null, pdfQuery = "";
+let dFold = {}; try{ dFold = JSON.parse(localStorage.getItem("worklog-dfold") || "{}"); }catch{}
+const extOf = p => ((p.match(/\.([A-Za-z0-9]+)$/) || [])[1] || "").toLowerCase();
+const baseOfLoc = loc => loc.replace(/^\[\[|\]\]$/g, "").replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+function locKind(loc){
+  if (/^https?:\/\//i.test(loc)) return "url";
+  if (/^\[\[.+\]\]$/.test(loc)) return "note";
+  if (/^(\/|~\/|[A-Za-z]:[\\/]|\\\\)/.test(loc)) return "pc";
+  return "vault";
+}
+const normCat = c => (c || "").split("/").map(s => s.trim()).filter(Boolean).join("/");
+function parseDataList(text){
+  const L = text.split(/\r?\n/), items = [], cats = [];
+  let cat = "";
+  for (let i = fmEnd(L); i < L.length; i++){
+    const raw = L[i], l = raw.trim();
+    if (!l || isRule(l) || /^%%/.test(l)) continue;
+    const hm = l.match(/^#{1,6}\s+(.+)$/);
+    if (hm){ cat = normCat(hm[1]); if (cat && !cats.includes(cat)) cats.push(cat); continue; }
+    let t = l.replace(/^[-*]\s+/, "");
+    const tags = [];
+    t = t.replace(/(^|\s)#([^\s#|]+)/g, (_, p, g) => { tags.push(g); return p; }).trim();
+    const k = t.indexOf(" | ");
+    const loc = (k >= 0 ? t.slice(k + 3) : t).trim().replace(/^["']|["']$/g, "");
+    if (!loc) continue;
+    const name = k >= 0 ? t.slice(0, k).trim() : baseOfLoc(loc);
+    items.push({ line: i, raw, cat, name: name || baseOfLoc(loc), loc, tags, kind: locKind(loc) });
+  }
+  return { items, cats };
+}
+const dItemLine = (name, loc, tags) => `- ${name.replace(/\s*\|\s*/g, " ").trim()} | ${loc.trim()}${(tags || []).map(t => " #" + t).join("")}`;
+function allCats(){
+  const out = [];
+  const add = c => { const parts = c.split("/"); for (let k = 1; k <= parts.length; k++){ const p = parts.slice(0, k).join("/"); if (!out.includes(p)) out.push(p); } };
+  for (const c of dCats) add(c);
+  for (const it of dItems) if (it.cat) add(it.cat);
+  return out;
+}
+async function dataListFile(create){
+  const f = await findDataFile(DATA_LIST_NAME, "data");
+  if (f) return f.dir.getFileHandle(f.name);
+  if (!create) return null;
+  return (await dirFor("data", true)).getFileHandle(DATA_LIST_NAME, { create: true });
+}
+/* 예전 「HTML 목록.md」 읽기 (자료 목록이 처음 만들어질 때 「HTML」 카테고리로 옮겨 담는다) */
+async function readOldHtmlList(){
+  try{
+    const f = await findDataFile(HTML_LIST_NAME, "data");
+    if (!f) return [];
+    const L = (await (await (await f.dir.getFileHandle(f.name)).getFile()).text()).split(/\r?\n/), out = [];
+    for (let i = fmEnd(L); i < L.length; i++){
+      const l = L[i].trim(); if (!l || isRule(l) || isHeading(l)) continue;
+      const t = l.replace(/^[-*]\s+/, ""), k = t.indexOf(" | ");
+      const path = (k >= 0 ? t.slice(k + 3) : t).trim().replace(/^["']|["']$/g, "");
+      out.push({ name: k >= 0 ? t.slice(0, k).trim() : path.split("/").pop().replace(/\.html?$/i, ""), path });
+    }
+    return out;
+  }catch{ return []; }
+}
+async function loadDataList(){
+  try{
+    let fh = await dataListFile(false);
+    if (!fh){
+      const old = await readOldHtmlList();
+      if (old.length){
+        if (!vIndex) await buildIndex();
+        const text = [...(await newPageFrontmatter()), "", "%% 자료 탭 목록 · 「## 카테고리」 아래 「- 이름 | 위치 #태그」 한 줄씩. 앱에서 바꾸거나 여기서 직접 고쳐도 됩니다. %%", "", "## HTML", ...old.map(o => dItemLine(o.name, o.path, [])), ""].join("\n");
+        fh = await dataListFile(true);
+        const w = await fh.createWritable(); await w.write(text); await w.close();
+        toast(`HTML 목록 ${old.length}개를 자료 탭 「HTML」 카테고리로 옮겼습니다`);
+      }
+    }
+    const r = fh ? parseDataList(await (await fh.getFile()).text()) : { items: [], cats: [] };
+    dItems = r.items; dCats = r.cats;
+  }catch(e){ console.warn(e); dItems = []; dCats = []; }
+  dLoaded = true;
+  renderData();
+}
+/* 목록 파일을 다시 읽어 고친 뒤 저장 (fn이 false를 돌려주면 다른 곳에서 바뀐 것) */
+async function editDataList(fn){
+  try{
+    const fh = await dataListFile(true);
+    let text = await (await fh.getFile()).text();
+    if (!text.trim()){ if (!vIndex) await buildIndex(); text = [...(await newPageFrontmatter()), "", "%% 자료 탭 목록 · 「## 카테고리」 아래 「- 이름 | 위치 #태그」 한 줄씩. 앱에서 바꾸거나 여기서 직접 고쳐도 됩니다. %%", ""].join("\n"); }
+    const eol = text.includes("\r\n") ? "\r\n" : "\n";
+    const L = text.split(/\r?\n/);
+    if (fn(L) === false){ toast("목록이 다른 곳에서 바뀌어 다시 읽었습니다. 한 번 더 해 주세요."); await loadDataList(); return false; }
+    const out = L.join(eol);
+    if (out !== text){ const w = await fh.createWritable(); await w.write(out); await w.close(); }
+    await loadDataList(); setStatus("자료 목록 저장 " + timeNow());
+    return true;
+  }catch(e){ toast("자료 목록을 저장하지 못했습니다: " + e.message); return false; }
+}
+/* 목록 줄 조작 */
+function dHeadAt(L, cat){ for (let i = fmEnd(L); i < L.length; i++){ const m = L[i].trim().match(/^#{1,6}\s+(.+)$/); if (m && normCat(m[1]) === cat) return i; } return -1; }
+function dSectionEnd(L, h){ let e = h + 1; while (e < L.length && !/^#{1,6}\s+/.test(L[e].trim())) e++; while (e > h + 1 && (isBlank(L[e - 1]) || isRule(L[e - 1]))) e--; return e; }
+function dInsert(L, cat, line){
+  if (!cat){
+    let e = fmEnd(L); while (e < L.length && !/^#{1,6}\s+/.test(L[e].trim())) e++;
+    while (e > fmEnd(L) && (isBlank(L[e - 1]) || isRule(L[e - 1]))) e--;
+    L.splice(e, 0, line); return;
+  }
+  let h = dHeadAt(L, cat);
+  if (h < 0){
+    let at = L.length; while (at > fmEnd(L) && (isBlank(L[at - 1]) || isRule(L[at - 1]))) at--;
+    L.splice(at, 0, "", "## " + cat, line); return;
+  }
+  L.splice(dSectionEnd(L, h), 0, line);
+}
+const dSame = (L, it) => L[it.line] === it.raw;
+function dSaveItem(old, cat, name, loc, tags){
+  const line = dItemLine(name, loc, tags);
+  return editDataList(L => {
+    if (old){ if (!dSame(L, old)) return false; if (old.cat === cat){ L[old.line] = line; return; } L.splice(old.line, 1); }
+    dInsert(L, cat, line);
+  });
+}
+function dMove(it, cat){
+  if (it.cat === cat) return;
+  return editDataList(L => { if (!dSame(L, it)) return false; L.splice(it.line, 1); dInsert(L, cat, it.raw.trim().startsWith("-") ? it.raw.trim() : "- " + it.raw.trim()); });
+}
+function dDelete(it){
+  if (!confirm(`「${it.name}」을(를) 목록에서 뺄까요?\n실제 파일이나 링크는 그대로 둡니다.`)) return;
+  return editDataList(L => { if (!dSame(L, it)) return false; L.splice(it.line, 1); });
+}
+function dAddCat(parent){
+  const name = (prompt(parent ? `「${parent}」 아래에 만들 카테고리 이름` : "새 카테고리 이름 (하위는 「업무/양식」처럼 / 로 구분)") || "").trim();
+  if (!name) return;
+  const cat = normCat((parent ? parent + "/" : "") + name.replace(/#/g, ""));
+  if (allCats().includes(cat)){ toast("이미 있는 카테고리입니다"); return; }
+  return editDataList(L => { let at = L.length; while (at > fmEnd(L) && (isBlank(L[at - 1]) || isRule(L[at - 1]))) at--; L.splice(at, 0, "", "## " + cat); });
+}
+function dRenameCat(cat){
+  const cur = cat.split("/").pop();
+  const nn = (prompt("카테고리 이름 바꾸기", cur) || "").trim().replace(/[#/]/g, " ").trim();
+  if (!nn || nn === cur) return;
+  const nc = cat.split("/").slice(0, -1).concat(nn).join("/");
+  if (allCats().includes(nc)){ toast("같은 이름이 이미 있습니다"); return; }
+  return editDataList(L => {
+    let hit = 0;
+    for (let i = fmEnd(L); i < L.length; i++){ const m = L[i].trim().match(/^(#{1,6})\s+(.+)$/); if (!m) continue; const c = normCat(m[2]); if (c === cat || c.startsWith(cat + "/")){ L[i] = m[1] + " " + nc + c.slice(cat.length); hit++; } }
+    if (!hit){ let at = L.length; while (at > fmEnd(L) && isBlank(L[at - 1])) at--; L.splice(at, 0, "", "## " + nc); }
+  });
+}
+function dDeleteCat(cat){
+  const n = dItems.filter(it => it.cat === cat || it.cat.startsWith(cat + "/")).length;
+  if (n && !confirm(`「${cat}」 안의 자료 ${n}개는 「미분류」로 옮기고 카테고리를 지울까요?`)) return;
+  if (!n && !confirm(`빈 카테고리 「${cat}」을(를) 지울까요?`)) return;
+  return editDataList(L => {
+    const moved = [];
+    for (let i = L.length - 1; i >= fmEnd(L); i--){
+      const m = L[i].trim().match(/^#{1,6}\s+(.+)$/); if (!m) continue;
+      const c = normCat(m[1]); if (!(c === cat || c.startsWith(cat + "/"))) continue;
+      const e = dSectionEnd(L, i); let e2 = i + 1; while (e2 < L.length && !/^#{1,6}\s+/.test(L[e2].trim())) e2++;
+      for (const l of L.slice(i + 1, e)) if (l.trim() && !isRule(l)) moved.unshift(l.trim());
+      L.splice(i, e2 - i);
+    }
+    for (const l of moved) dInsert(L, "", l);
+  });
+}
+
+/* ---- 화면 ---- */
+function dIcon(it){
+  if (it.kind === "url") return "🔗";
+  if (it.kind === "note") return "📝";
+  if (/[\\/]$/.test(it.loc)) return "📁";
+  const e = extOf(it.loc);
+  if (e === "pdf") return "📕"; if (/^html?$/.test(e)) return "🌐"; if (/^(jpe?g|png|gif|webp|svg|heic)$/.test(e)) return "🖼"; if (/^(mp4|mov)$/.test(e)) return "🎬"; if (/^(mp3|m4a|wav)$/.test(e)) return "🎵"; if (e === "md") return "📝";
+  return "📄";
+}
+function dMatch(it){
+  if (dTag && !it.tags.includes(dTag)) return false;
+  const q = dQuery.trim().toLowerCase(); if (!q) return true;
+  return q.split(/\s+/).every(w => w.startsWith("#") ? it.tags.some(t => t.toLowerCase().includes(w.slice(1))) : (it.name + " " + it.loc + " " + it.cat + " " + it.tags.join(" ")).toLowerCase().includes(w));
+}
+function dItemHtml(it, idx, depth){
+  const ck = dChecks[it.loc], badge = ck === "ok" ? `<span class="dbadge ok" title="열림">✓</span>` : ck === "bad" ? `<span class="dbadge bad" title="열리지 않음">✗ 확인 필요</span>` : ck === "na" ? `<span class="dbadge" title="이 기기에서는 확인할 수 없습니다">?</span>` : "";
+  const where = it.kind === "pc" ? "PC · " + it.loc : it.kind === "url" ? it.loc.replace(/^https?:\/\//i, "") : it.kind === "note" ? "노트" : "볼트 · " + it.loc;
+  const loc = it.kind === "vault" || it.kind === "note" ? `<button class="hx" data-dloc="${idx}" title="들어 있는 폴더 보기">위치</button>` : "";
+  const cp = it.kind === "pc" || it.kind === "vault" || it.kind === "url" ? `<button class="hx" data-dcopy="${idx}" title="${it.kind === "url" ? "주소" : "경로"} 복사">복사</button>` : "";
+  return `<div class="ditem ${dCur === "i:" + it.loc ? "on" : ""}" draggable="true" data-di="${idx}" style="padding-left:${depth * 14}px"><button class="dn" data-dopen="${idx}" title="${esc(it.loc)}">${dIcon(it)} ${esc(it.name)}${badge}<small>${esc(where)}${it.tags.length ? " · " + it.tags.map(t => "#" + esc(t)).join(" ") : ""}</small></button>${loc}${cp}<button class="hx" data-dedit="${idx}">편집</button></div>`;
+}
+function renderData(){
+  const box = document.getElementById("dList"); if (!box) return;
+  const tags = [...new Set(dItems.flatMap(it => it.tags))].sort((a, b) => a.localeCompare(b, "ko"));
+  document.getElementById("dTags").innerHTML = tags.map(t => `<button class="chip ${dTag === t ? "on" : ""}" data-dtag="${esc(t)}">#${esc(t)}</button>`).join("");
+  document.getElementById("dCnt").textContent = dItems.length ? `${dItems.length}개` : "";
+  const filtering = !!(dQuery.trim() || dTag);
+  const cats = allCats();
+  const children = p => cats.filter(c => c.split("/").slice(0, -1).join("/") === p);
+  const countIn = c => dItems.filter(it => (it.cat === c || it.cat.startsWith(c + "/")) && dMatch(it)).length;
+  let h = "";
+  const drawCat = (c, depth) => {
+    const n = countIn(c);
+    if (filtering && !n) return;
+    const closed = !filtering && !!dFold[c];
+    h += `<div class="dcat ${closed ? "closed" : ""}" data-dcat="${esc(c)}" style="padding-left:${depth * 14 + 4}px"><span class="tri">▾</span><span class="dcn">${esc(c.split("/").pop())}</span><span class="cnt">${n || ""}</span><span style="flex:1"></span><button class="hx" data-dsub="${esc(c)}" title="하위 카테고리 만들기">+</button><button class="hx" data-dren="${esc(c)}">이름</button><button class="hx danger" data-ddel="${esc(c)}">삭제</button></div>`;
+    if (closed) return;
+    for (const sc of children(c)) drawCat(sc, depth + 1);
+    dItems.forEach((it, i) => { if (it.cat === c && dMatch(it)) h += dItemHtml(it, i, depth + 1); });
+  };
+  for (const c of children("")) drawCat(c, 0);
+  const un = dItems.map((it, i) => [it, i]).filter(([it]) => !it.cat && dMatch(it));
+  if (un.length || (!filtering && dItems.length && !cats.length)){
+    const closed = !filtering && !!dFold["\u0000"];
+    h += `<div class="dcat ${closed ? "closed" : ""}" data-dcat="" style="padding-left:4px"><span class="tri">▾</span><span class="dcn">미분류</span><span class="cnt">${un.length || ""}</span></div>`;
+    if (!closed) for (const [it, i] of un) h += dItemHtml(it, i, 1);
+  }
+  // pdf 폴더 (자동)
+  const q = (dTag ? "\u0001" : dQuery.trim().toLowerCase());
+  const pl = pdfFiles.filter(f => !q || f.path.toLowerCase().includes(q));
+  if (pl.length){
+    const closed = !filtering && !!dFold["\u0002"];
+    h += `<div class="dcat auto ${closed ? "closed" : ""}" data-dcat="\u0002" style="padding-left:4px"><span class="tri">▾</span><span class="dcn">📁 pdf 폴더 (자동)</span><span class="cnt">${pl.length}</span></div>`;
+    if (!closed) h += pl.map(f => `<div class="ditem ${dCur === "p:" + f.path ? "on" : ""}" style="padding-left:14px"><button class="dn" data-dpdf="${esc(f.path)}">📕 ${esc(f.name.replace(/\.pdf$/i, ""))}${f.folder ? `<small>${esc(f.folder)}</small>` : ""}</button></div>`).join("");
+  }
+  box.innerHTML = h || `<div class="empty">${filtering ? "찾는 자료가 없습니다." : dLoaded ? "「+ 자료」로 링크·볼트 파일·PC 경로를 등록하고, 「+ 카테고리」로 묶어 보세요." : "불러오는 중…"}</div>`;
+}
 async function loadPdfList(){
-  loadHtmlList().then(() => { if (pdfCur && pdfCur.startsWith("h:") && !document.querySelector("#pdfFrameWrap iframe")){ const it = htmlItems.find(x => "h:" + x.path === pdfCur); if (it) openHtml(it); } });
-  const box = document.getElementById("pdfList");
-  if (rootPrefix){ box.innerHTML = `<div class="empty">볼트 맨 위 폴더(IOS)를 연결해야 pdf 폴더를 볼 수 있습니다. 오른쪽 위 「폴더 변경」에서 볼트 폴더를 골라 주세요.</div>`; return; }
-  let dir = null;
-  // pdf 폴더: 기준 폴더 안(예: 0. 메인/자료/pdf) 먼저, 없으면 볼트 맨 위
-  { const f = await findSubDir(mainDir, PDF_DIR); if (f){ dir = f.dir; pdfDirName = mainPrefix() + f.path; } }
-  if (!dir) for await (const [n, h] of rootHandle.entries()) if (h.kind === "directory" && n.normalize("NFC").toLowerCase() === PDF_DIR){ dir = h; pdfDirName = n; break; }
-  if (!dir){ pdfFiles = []; box.innerHTML = `<div class="empty">볼트 맨 위에 <b>pdf</b> 폴더가 없습니다. 폴더를 만들고 PDF를 넣은 뒤 새로고침을 누르세요.</div>`; document.getElementById("pdfCnt").textContent = ""; return; }
+  dLoaded = dLoaded && !!dItems;
+  loadDataList();
+  pdfFiles = [];
+  if (rootPrefix) return;
+  try{
+    let dir = null;
+    { const f = await findSubDir(mainDir, PDF_DIR); if (f){ dir = f.dir; pdfDirName = mainPrefix() + f.path; } }
+    if (!dir) for await (const [n, h] of rootHandle.entries()) if (h.kind === "directory" && n.normalize("NFC").toLowerCase() === PDF_DIR){ dir = h; pdfDirName = n; break; }
+    if (!dir) return;
+    const out = [];
+    async function walk(d, p, depth){
+      for await (const [n, h] of d.entries()){
+        if (n.startsWith(".")) continue;
+        if (h.kind === "directory"){ if (depth < 6) await walk(h, p + n + "/", depth + 1); }
+        else if (/\.pdf$/i.test(n)) out.push({ h, name: n.normalize("NFC"), folder: p.replace(/\/$/, "").normalize("NFC"), path: (p + n).normalize("NFC") });
+      }
+    }
+    await walk(dir, "", 0);
+    out.sort((a, b) => a.folder.localeCompare(b.folder, "ko") || a.name.localeCompare(b.name, "ko", { numeric: true }));
+    pdfFiles = out;
+  }catch(e){ console.warn(e); }
+  renderData();
+}
+
+/* ---- 열기 ---- */
+async function vaultHandle(loc){
+  const parts = loc.replace(/^\/+/, "").split("/").filter(Boolean);
+  const rel = rootPrefix && parts[0] + "/" === rootPrefix ? parts.slice(1) : parts;
+  if (!rel.length) return null;
+  const d = await tryGetDir(rootHandle, rel.slice(0, -1));
+  if (!d) return null;
+  try{ return await d.getFileHandle(rel[rel.length - 1]); }catch{}
+  try{ return await d.getDirectoryHandle(rel[rel.length - 1]); }catch{}
+  return null;
+}
+function dShowWrap(title, sub){
+  document.getElementById("pdfName").textContent = title + (sub ? "  ·  " + sub : "");
+  const wrap = document.getElementById("pdfFrameWrap");
+  if (document.documentElement.classList.contains("onecol") || innerWidth <= 720) setTimeout(() => document.querySelector(".pdfmain").scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  return wrap;
+}
+async function dView(title, path, file){
+  const e = extOf(path), type = D_MIME[e] || "application/octet-stream";
+  const blob = new Blob([await file.arrayBuffer()], { type });
+  if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+  pdfUrl = URL.createObjectURL(blob);
+  const wrap = dShowWrap(title, path);
+  if (/^(jpe?g|png|gif|webp|svg)$/.test(e)) wrap.innerHTML = `<div class="dmedia"><img src="${pdfUrl}" alt=""></div>`;
+  else if (/^(mp4|mov)$/.test(e)) wrap.innerHTML = `<div class="dmedia"><video src="${pdfUrl}" controls playsinline></video></div>`;
+  else if (/^(mp3|m4a|wav)$/.test(e)) wrap.innerHTML = `<div class="dmedia"><audio src="${pdfUrl}" controls></audio></div>`;
+  else if (/^(txt|md|csv|json|log)$/.test(e)) wrap.innerHTML = `<pre class="dtext">${esc(await blob.text())}</pre>`;
+  else wrap.innerHTML = `<iframe src="${pdfUrl}" title="${esc(title)}"></iframe>`;
+  const nt = document.getElementById("pdfNewTab"); nt.hidden = false; nt.dataset.src = pdfUrl;
+}
+function dDownload(name, file){
+  file.arrayBuffer().then(buf => {
+    const u = URL.createObjectURL(new Blob([buf])); const a = document.createElement("a");
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
+    toast("앱에서 열 수 없는 형식이라 내려받았습니다");
+  });
+}
+async function dShowFolder(loc, hi){
+  const h = loc ? await vaultHandle(loc) : rootHandle;
+  if (!h || h.kind !== "directory"){ toast("볼트에서 폴더를 찾지 못했습니다: " + loc); return; }
+  const ents = [];
+  for await (const [n, x] of h.entries()) if (!n.startsWith(".")) ents.push([n.normalize("NFC"), x.kind]);
+  ents.sort((a, b) => (a[1] === b[1] ? 0 : a[1] === "directory" ? -1 : 1) || a[0].localeCompare(b[0], "ko", { numeric: true }));
+  const base = loc.replace(/\/+$/, "");
+  const up = base.includes("/") ? base.split("/").slice(0, -1).join("/") + "/" : "";
+  const wrap = dShowWrap("📁 " + (base || "볼트"), "볼트 폴더");
+  wrap.innerHTML = `<div class="dfolder">${base ? `<button class="dn" data-fdir="${esc(up)}">⬆ 상위 폴더</button>` : ""}${ents.map(([n, k]) => `<button class="dn ${n === hi ? "on" : ""}" ${k === "directory" ? `data-fdir="${esc((base ? base + "/" : "") + n + "/")}"` : `data-ffile="${esc((base ? base + "/" : "") + n)}"`}>${k === "directory" ? "📁" : dIcon({ kind: "vault", loc: n })} ${esc(n)}</button>`).join("") || `<div class="empty">빈 폴더입니다.</div>`}</div>`;
+  document.getElementById("pdfNewTab").hidden = true;
+}
+async function dOpenVault(loc, title){
+  if (/\/$/.test(loc)) return dShowFolder(loc);
+  if (/\.md$/i.test(loc)) return openPageLink(loc.replace(/\.md$/i, ""), "");
+  const fh = await vaultHandle(loc);
+  if (!fh || fh.kind !== "file"){ toast("볼트에서 찾지 못했습니다: " + loc); return; }
+  if (fh.kind === "directory") return dShowFolder(loc + "/");
+  const f = await fh.getFile();
+  if (D_OPENABLE.test(loc)) return dView(title || baseOfLoc(loc), loc, f);
+  dDownload(baseOfLoc(loc), f);
+}
+/* PC 파일: 맥·PC 크롬에서 그 파일이 든 폴더를 한 번 허락받아 연다 (다른 기기에서는 경로만) */
+async function pcGrants(){ return (await kvGet("pcGrants")) || []; }
+async function pcFile(path, ask){
+  const seg = path.replace(/^~\//, "").split(/[\\/]+/).filter(Boolean).map(s => s.normalize("NFC"));
+  const tryWith = async g => {
+    const at = seg.lastIndexOf(g.name.normalize("NFC")); if (at < 0 || at >= seg.length - 1) return null;
+    try{
+      if ((await g.h.queryPermission({ mode: "read" })) !== "granted" && (await g.h.requestPermission({ mode: "read" })) !== "granted") return null;
+      let d = g.h; for (const s of seg.slice(at + 1, -1)) d = await d.getDirectoryHandle(s);
+      return await (await d.getFileHandle(seg[seg.length - 1])).getFile();
+    }catch{ return null; }
+  };
+  for (const g of await pcGrants()){ const f = await tryWith(g); if (f) return f; }
+  if (!ask || !window.showDirectoryPicker || HOST && !HOST.web) return null;
+  const parent = seg.slice(0, -1).join("/");
+  if (!confirm(`이 파일을 열려면 들어 있는 폴더(또는 그 위 폴더)를 한 번 골라 허락해 주세요.\n\n${parent}\n\n한 번 허락하면 그 폴더 안 파일은 이 컴퓨터에서 바로 열립니다.`)) return null;
+  try{
+    const h = await window.showDirectoryPicker({ id: "worklog-pc", mode: "read" });
+    const list = (await pcGrants()).filter(g => g.name !== h.name); list.push({ name: h.name, h });
+    await kvSet("pcGrants", list);
+    const f = await tryWith({ name: h.name, h });
+    if (!f) toast(`고른 폴더 「${h.name}」 안에서 파일을 찾지 못했습니다. 경로에 있는 폴더를 골라 주세요.`);
+    return f;
+  }catch{ return null; }
+}
+function dCopy(text, what){
+  const done = () => toast(`${what || "경로"}를 복사했습니다`);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => prompt("복사하세요", text));
+  else prompt("복사하세요", text);
+}
+function dPathBox(it, note){
+  const wrap = dShowWrap(it.name, "PC 경로");
+  wrap.innerHTML = `<div class="dpath"><div class="note">${note}</div><code>${esc(it.loc)}</code><div><button data-pcopy="1">경로 복사</button> <button data-pcopy="2">폴더 경로 복사</button></div></div>`;
+  wrap.querySelector('[data-pcopy="1"]').onclick = () => dCopy(it.loc);
+  wrap.querySelector('[data-pcopy="2"]').onclick = () => dCopy(it.loc.replace(/[\\/][^\\/]*$/, ""), "폴더 경로");
+  document.getElementById("pdfNewTab").hidden = true;
+}
+async function dOpen(it){
+  dCur = "i:" + it.loc; renderData();
+  try{
+    if (it.kind === "url"){ window.open(it.loc, "_blank", "noopener"); return; }
+    if (it.kind === "note") return openPageLink(it.loc.replace(/^\[\[|\]\]$/g, ""), "");
+    if (it.kind === "vault") return await dOpenVault(it.loc, it.name);
+    // PC 경로
+    if (!D_OPENABLE.test(it.loc)) return dPathBox(it, "앱에서 열 수 없는 형식이라 경로만 보여 드립니다. 복사해서 Finder(⇧⌘G)나 탐색기에 붙여 넣으세요.");
+    const f = await pcFile(it.loc, true);
+    if (f) return dView(it.name, it.loc, f);
+    if (!HOST && /\.html?$/i.test(it.loc) && it.loc.startsWith("/")) return openInNewTab(async () => "file://" + encodeURI(it.loc).replace(/#/g, "%23").replace(/\?/g, "%3F"));
+    dPathBox(it, window.showDirectoryPicker ? "폴더를 허락하지 않아 열지 못했습니다. 다시 누르면 폴더를 고를 수 있습니다." : "이 파일은 PC에만 있어서 이 기기에서는 열 수 없습니다. 경로만 보여 드립니다.");
+  }catch(e){ toast("열지 못했습니다: " + e.message); }
+}
+function dLocate(it){
+  if (it.kind === "note"){ location.href = obsLink(it.loc.replace(/^\[\[|\]\]$/g, "")); return; }
+  const p = it.loc.replace(/\/+$/, "");
+  dShowFolder(p.includes("/") ? p.split("/").slice(0, -1).join("/") + "/" : "", p.split("/").pop());
+}
+/* 링크 확인: 웹 주소는 접속해 보고, 볼트 파일은 있는지, PC 파일은 허락받은 폴더가 있으면 확인 */
+async function dCheckLinks(){
+  const b = document.getElementById("dCheck"); b.disabled = true;
+  let bad = 0, i = 0;
+  for (const it of dItems){
+    b.textContent = `확인 중 ${++i}/${dItems.length}`;
+    let r = "na";
+    try{
+      if (it.kind === "url"){
+        if (/^http:/i.test(it.loc) && location.protocol === "https:") r = "na";
+        else { const c = new AbortController(), tm = setTimeout(() => c.abort(), 8000); try{ await fetch(it.loc, { mode: "no-cors", cache: "no-store", signal: c.signal }); r = "ok"; }catch{ r = "bad"; } clearTimeout(tm); }
+      } else if (it.kind === "vault") r = (await vaultHandle(it.loc)) ? "ok" : "bad";
+      else if (it.kind === "note") r = (await resolveLink(it.loc.replace(/^\[\[|\]\]$/g, ""))) ? "ok" : "bad";
+      else if (it.kind === "pc") r = (await pcFile(it.loc, false)) ? "ok" : "na";
+    }catch{ r = "bad"; }
+    dChecks[it.loc] = r; if (r === "bad") bad++;
+  }
+  b.disabled = false; b.textContent = "링크 확인";
+  renderData();
+  toast(bad ? `열리지 않는 자료 ${bad}개를 ✗로 표시했습니다` : "확인한 자료는 모두 열립니다 (? 는 이 기기에서 확인할 수 없는 PC 파일)");
+}
+
+/* ---- 추가·편집 창 ---- */
+let dEditIt = null, dVaultPaths = null, dVaultAt = 0;
+async function vaultAllPaths(){
+  if (dVaultPaths && Date.now() - dVaultAt < 300000) return dVaultPaths;
   const out = [];
   async function walk(d, p, depth){
     for await (const [n, h] of d.entries()){
-      if (n.startsWith(".")) continue;
-      if (h.kind === "directory"){ if (depth < 6) await walk(h, p + n + "/", depth + 1); }
-      else if (/\.pdf$/i.test(n)) out.push({ h, name: n.normalize("NFC"), folder: p.replace(/\/$/, "").normalize("NFC"), path: (p + n).normalize("NFC") });
+      if (n.startsWith(".") || out.length > 5000) continue;
+      if (h.kind === "directory"){ out.push(p + n + "/"); if (depth < 8) await walk(h, p + n + "/", depth + 1); }
+      else out.push(p + n);
     }
   }
-  await walk(dir, "", 0);
-  out.sort((a, b) => a.folder.localeCompare(b.folder, "ko") || a.name.localeCompare(b.name, "ko", { numeric: true }));
-  pdfFiles = out;
-  renderPdfList();
-  if ((!HOST || HOST.web) && pdfCur && !document.querySelector("#pdfFrameWrap iframe")){ const f = pdfFiles.find(x => x.path === pdfCur); if (f) openPdf(f); }
-  if (HOST && !HOST.web && !document.querySelector("#pdfFrameWrap iframe")) document.getElementById("pdfFrameWrap").innerHTML = `<div class="empty" style="padding:20px">PDF를 누르면 옵시디언의 새 탭에서 열립니다. HTML은 이 자리에 열립니다.</div>`;
+  try{ await walk(rootHandle, rootPrefix, 0); }catch{}
+  dVaultPaths = out.map(x => x.normalize("NFC")); dVaultAt = Date.now();
+  return dVaultPaths;
 }
-function renderPdfList(){
-  const box = document.getElementById("pdfList");
-  const q = pdfQuery.trim().toLowerCase();
-  const list = q ? pdfFiles.filter(f => f.path.toLowerCase().includes(q)) : pdfFiles;
-  document.getElementById("pdfCnt").textContent = `${pdfFiles.length}개`;
-  let h = "", last = null;
-  for (const f of list){
-    if (f.folder !== last){ if (f.folder) h += `<div class="pg">📁 ${esc(f.folder)}</div>`; last = f.folder; }
-    h += `<div class="hrow"><button class="pf ${f.path === pdfCur ? "on" : ""}" data-pdf="${esc(f.path)}">${esc(f.name.replace(/\.pdf$/i, ""))}</button><button class="hx" data-pnew="${esc(f.path)}">새탭</button></div>`;
-  }
-  box.innerHTML = h || `<div class="empty">${q ? "검색 결과가 없습니다." : "pdf 폴더에 PDF 파일이 없습니다."}</div>`;
+function dOpenDlg(it, cat){
+  dEditIt = it || null;
+  const d = document.getElementById("dItemDlg");
+  document.getElementById("dDlgTitle").textContent = it ? "자료 편집" : "자료 추가";
+  document.getElementById("dName").value = it ? it.name : "";
+  document.getElementById("dLoc").value = it ? it.loc : "";
+  document.getElementById("dTagsIn").value = it ? it.tags.map(t => "#" + t).join(" ") : (dTag ? "#" + dTag : "");
+  const sel = document.getElementById("dCatSel"), cats = allCats(), cur = it ? it.cat : (cat || "");
+  sel.innerHTML = `<option value="">미분류</option>` + cats.map(c => `<option value="${esc(c)}">${esc(c.split("/").map((_, k, a) => k === a.length - 1 ? a[k] : "　").join(""))}${c.includes("/") ? "  (" + esc(c) + ")" : ""}</option>`).join("") + `<option value="\u0003">+ 새 카테고리…</option>`;
+  sel.value = cur;
+  document.getElementById("dDel").hidden = !it;
+  dLocHint();
+  d.showModal();
+  vaultAllPaths().then(list => { document.getElementById("dLocList").innerHTML = list.slice(0, 5000).map(p => `<option value="${esc(p)}">`).join(""); });
 }
-async function openPdf(f){
-  if (HOST && !HOST.web){
-    /* 옵시디언 안에서는 옵시디언의 PDF 보기로 연다 (아이패드에서도 모든 쪽이 보임) */
-    pdfCur = f.path; try{ localStorage.setItem("worklog-pdf", f.path); }catch{}
-    document.querySelectorAll("#pdfList .pf").forEach(b => b.classList.toggle("on", b.dataset.pdf === f.path));
-    HOST.openFile(pdfDirName + "/" + f.path);
-    return;
-  }
-  try{
-    const file = await f.h.getFile();
-    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-    pdfUrl = URL.createObjectURL(new Blob([await file.arrayBuffer()], { type: "application/pdf" }));
-    pdfCur = f.path; try{ localStorage.setItem("worklog-pdf", f.path); }catch{}
-    document.getElementById("pdfFrameWrap").innerHTML = `<iframe src="${pdfUrl}" title="${esc(f.name)}"></iframe>`;
-    document.getElementById("pdfName").textContent = f.path;
-    document.getElementById("pdfNewTab").hidden = false; document.getElementById("pdfNewTab").dataset.src = pdfUrl;
-    renderHtmlList();
-    document.querySelectorAll("#pdfList .pf").forEach(b => b.classList.toggle("on", b.dataset.pdf === f.path));
-  }catch(e){ toast("PDF를 열지 못했습니다: " + e.message); }
+function dLocHint(){
+  const v = document.getElementById("dLoc").value.trim(), k = v ? locKind(v) : "";
+  document.getElementById("dLocKind").textContent = !v ? "" : k === "url" ? "🔗 웹 주소 (NAS 공유 링크도 여기)" : k === "pc" ? (D_OPENABLE.test(v) ? "💻 PC 경로 · 맥·PC 크롬에서 폴더를 한 번 허락하면 열립니다. 다른 기기에서는 경로만 보입니다." : "💻 PC 경로 · 앱에서 열 수 없는 형식이라 경로만 보이고 복사할 수 있습니다.") : k === "note" ? "📝 볼트 노트" : /\/$/.test(v) ? "📁 볼트 폴더" : "📄 볼트 파일 (깃허브에 있어 어느 기기에서든 열림)";
 }
-document.getElementById("pdfList").addEventListener("click", e => {
-  const nb = e.target.closest("[data-pnew]");
-  if (nb && HOST && !HOST.web){ const f = pdfFiles.find(x => x.path === nb.dataset.pnew); if (f) HOST.openFile(pdfDirName + "/" + f.path); return; }
-  if (nb){ const f = pdfFiles.find(x => x.path === nb.dataset.pnew); if (f) openInNewTab(async () => URL.createObjectURL(new Blob([await (await f.h.getFile()).arrayBuffer()], { type: "application/pdf" }))); return; }
-  const b = e.target.closest(".pf"); if (!b) return;
-  const f = pdfFiles.find(x => x.path === b.dataset.pdf); if (f) openPdf(f);
+document.getElementById("dLoc").addEventListener("input", dLocHint);
+document.getElementById("dCatSel").addEventListener("change", e => {
+  if (e.target.value !== "\u0003") return;
+  const nm = normCat((prompt("새 카테고리 이름 (하위는 「업무/양식」처럼 / 로 구분)") || "").replace(/#/g, ""));
+  if (!nm){ e.target.value = dEditIt ? dEditIt.cat : ""; return; }
+  const o = document.createElement("option"); o.value = nm; o.textContent = nm; e.target.insertBefore(o, e.target.lastElementChild); e.target.value = nm;
 });
-document.getElementById("pdfSearch").addEventListener("input", e => { pdfQuery = e.target.value; renderPdfList(); renderHtmlList(); });
-document.getElementById("pdfReload").onclick = () => loadPdfList();
-document.getElementById("pdfNewTab").onclick = e => { const s = e.currentTarget.dataset.src || pdfUrl; if (s) window.open(s, "_blank"); };
-
-/* ========= HTML 바로가기: 경로 목록은 볼트의 md 파일에 저장 =========
-   0-0. 업무일지/0-0-7 반복/HTML 목록.md — 속성 아래 한 줄에 하나: "이름 | 경로"
-   경로: /Users/... 같은 전체 경로(file://로 열기) 또는 볼트 기준 경로(볼트에서 읽어 열기) */
-const HTML_LIST_DIR = "0-0-7 반복", HTML_LIST_NAME = "HTML 목록.md";
-let htmlItems = [], htmlEditIdx = -1;
-async function htmlListFile(create){
-  const f = await findDataFile(HTML_LIST_NAME, "data");
-  if (f) return f.dir.getFileHandle(f.name);
-  if (!create) return null;
-  return (await dirFor("data", true)).getFileHandle(HTML_LIST_NAME, { create: true });
-}
-function parseHtmlList(text){
-  const L = text.split(/\r?\n/), out = [];
-  for (let i = fmEnd(L); i < L.length; i++){
-    const l = L[i].trim();
-    if (!l || isRule(l) || isHeading(l)) continue;
-    const t = l.replace(/^[-*]\s+/, "");
-    const k = t.indexOf(" | ");
-    const path = (k >= 0 ? t.slice(k + 3) : t).trim().replace(/^["']|["']$/g, "");
-    const name = k >= 0 ? t.slice(0, k).trim() : path.split("/").pop().replace(/\.html?$/i, "");
-    out.push({ line: i, raw: L[i], name, path });
-  }
-  return out;
-}
-async function loadHtmlList(){
-  try{
-    const fh = await htmlListFile(false);
-    htmlItems = fh ? parseHtmlList(await (await fh.getFile()).text()) : [];
-  }catch(e){ console.warn(e); htmlItems = []; }
-  renderHtmlList();
-}
-function renderHtmlList(){
-  const q = pdfQuery.trim().toLowerCase();
-  const list = htmlItems.map((it, i) => ({ ...it, i })).filter(it => !q || (it.name + " " + it.path).toLowerCase().includes(q));
-  document.getElementById("htmlCnt").textContent = htmlItems.length ? `${htmlItems.length}개` : "";
-  document.getElementById("htmlList").innerHTML = list.map(it => `<div class="hrow"><button class="pf ${"h:" + it.path === pdfCur ? "on" : ""}" data-html="${it.i}" title="${esc(it.path)}">${esc(it.name)}</button><button class="hx" data-hnew="${it.i}">새탭</button><button class="hx" data-hedit="${it.i}">편집</button><button class="hx danger" data-hdel="${it.i}">삭제</button></div>`).join("")
-    || `<div class="empty" style="font-size:12px">${q ? "검색 결과가 없습니다." : "「+ 추가」로 HTML 파일 경로를 등록하세요."}</div>`;
-}
-/* md 파일을 디스크에서 다시 읽어 고친 뒤 저장 */
-async function editHtmlList(fn){
-  try{
-    const fh = await htmlListFile(true);
-    let text = await (await fh.getFile()).text();
-    if (!text.trim()){ if (!vIndex) await buildIndex(); text = [...(await newPageFrontmatter()), ""].join("\n"); }
-    const eol = text.includes("\r\n") ? "\r\n" : "\n";
-    const L = text.split(/\r?\n/);
-    if (fn(L) === false){ toast("목록이 다른 곳에서 바뀌어 다시 읽었습니다. 한 번 더 시도해 주세요."); await loadHtmlList(); return false; }
-    const out = L.join(eol);
-    if (out !== text){ const w = await fh.createWritable(); await w.write(out); await w.close(); }
-    await loadHtmlList(); setStatus("HTML 목록 저장 " + timeNow());
-    return true;
-  }catch(e){ toast("HTML 목록을 저장하지 못했습니다: " + e.message); return false; }
-}
-function htmlLine(name, path){ return `${name.replace(/\s*\|\s*/g, " ")} | ${path}`; }
-function cleanPath(p){
-  p = p.trim().replace(/^["']|["']$/g, "");
-  if (/^file:\/\//i.test(p)) p = decodeURI(p.replace(/^file:\/\//i, ""));
-  return p;
-}
-function showHtmlForm(idx){
-  htmlEditIdx = idx;
-  const it = idx >= 0 ? htmlItems[idx] : null;
-  document.getElementById("htmlName").value = it ? it.name : "";
-  document.getElementById("htmlPath").value = it ? it.path : "";
-  document.getElementById("htmlSave").textContent = it ? "수정" : "저장";
-  document.getElementById("htmlAdd").hidden = false;
-  document.getElementById(it ? "htmlName" : "htmlPath").focus();
-}
-document.getElementById("htmlAddBtn").onclick = () => showHtmlForm(-1);
-document.getElementById("htmlCancel").onclick = () => { document.getElementById("htmlAdd").hidden = true; };
-document.getElementById("htmlSave").onclick = async () => {
-  const path = cleanPath(document.getElementById("htmlPath").value);
-  if (!path){ toast("경로를 입력하세요"); return; }
-  if (path.startsWith("~")){ toast("~ 대신 /Users/사용자이름/… 전체 경로를 넣어 주세요 (Finder에서 ⌥⌘C)"); return; }
-  const name = document.getElementById("htmlName").value.trim() || path.split("/").pop().replace(/\.html?$/i, "");
-  const line = htmlLine(name, path);
-  const old = htmlEditIdx >= 0 ? htmlItems[htmlEditIdx] : null;
-  const ok = await editHtmlList(L => {
-    if (old){ if (L[old.line] !== old.raw) return false; L[old.line] = line; return; }
-    let at = L.length; while (at > fmEnd(L) && (isBlank(L[at - 1]) || isRule(L[at - 1]))) at--;
-    L.splice(at, 0, line);
-  });
-  if (ok) document.getElementById("htmlAdd").hidden = true;
+document.getElementById("dCancel").onclick = () => document.getElementById("dItemDlg").close();
+document.getElementById("dDel").onclick = async () => { const it = dEditIt; document.getElementById("dItemDlg").close(); if (it) await dDelete(it); };
+document.getElementById("dSave").onclick = async () => {
+  let loc = document.getElementById("dLoc").value.trim().replace(/^["']|["']$/g, "");
+  if (/^file:\/\//i.test(loc)) loc = decodeURI(loc.replace(/^file:\/\//i, ""));
+  if (!loc){ toast("위치(주소·경로)를 넣어 주세요"); return; }
+  if (loc.startsWith("~")){ toast("~ 대신 /Users/사용자이름/… 전체 경로를 넣어 주세요 (Finder에서 ⌥⌘C)"); return; }
+  const name = document.getElementById("dName").value.trim() || baseOfLoc(loc).replace(/\.[^.]+$/, "");
+  const tags = [...new Set(document.getElementById("dTagsIn").value.split(/[\s,]+/).map(t => t.replace(/^#/, "").trim()).filter(Boolean))];
+  const cat = document.getElementById("dCatSel").value.replace("\u0003", "");
+  document.getElementById("dItemDlg").close();
+  await dSaveItem(dEditIt, cat, name, loc, tags);
 };
-async function openHtml(it){
-  const wrap = document.getElementById("pdfFrameWrap");
-  let src;
-  try{ src = await htmlSrc(it); }catch(e){ toast(e && /맥 경로/.test(e.message) ? e.message : "파일을 찾지 못했습니다: " + it.path); return; }
-  if (src.startsWith("blob:")){ if (pdfUrl) URL.revokeObjectURL(pdfUrl); pdfUrl = src; }
-  pdfCur = "h:" + it.path; try{ localStorage.setItem("worklog-pdf", pdfCur); }catch{}
-  wrap.innerHTML = `<iframe src="${esc(src)}" title="${esc(it.name)}"></iframe>`;
-  document.getElementById("pdfName").textContent = it.name + "  ·  " + it.path;
-  const nt = document.getElementById("pdfNewTab"); nt.hidden = false; nt.dataset.src = src;
-  document.querySelectorAll("#pdfList .pf").forEach(b => b.classList.remove("on"));
-  renderHtmlList();
-}
-document.getElementById("htmlList").addEventListener("click", async e => {
-  const o = e.target.closest("[data-html]"), ed = e.target.closest("[data-hedit]"), dl = e.target.closest("[data-hdel]");
-  const nw = e.target.closest("[data-hnew]");
-  if (nw){ const it = htmlItems[+nw.dataset.hnew]; return openInNewTab(() => htmlSrc(it)); }
-  if (o) return openHtml(htmlItems[+o.dataset.html]);
-  if (ed) return showHtmlForm(+ed.dataset.hedit);
-  if (dl){
-    const it = htmlItems[+dl.dataset.hdel];
-    if (!confirm(`"${it.name}"을(를) 목록에서 뺄까요? (HTML 파일 자체는 지우지 않습니다)`)) return;
-    await editHtmlList(L => { if (L[it.line] !== it.raw) return false; L.splice(it.line, 1); });
-  }
-});
 
-async function htmlSrc(it){
-  if (it.path.startsWith("/")){
-    if (!HOST) return "file://" + encodeURI(it.path).replace(/#/g, "%23").replace(/\?/g, "%3F");
-    if (!HOST.readAbs) throw new Error("이 기기에서는 열 수 없는 맥 경로입니다. 볼트 안에 넣고 볼트 기준 경로로 등록하면 아이패드에서도 열립니다.");
-    return URL.createObjectURL(new Blob([await HOST.readAbs(it.path)], { type: "text/html;charset=utf-8" }));
-  }
-  const parts = it.path.split("/").filter(Boolean);
-  const d = await tryGetDir(rootHandle, rootPrefix && parts[0] + "/" === rootPrefix ? parts.slice(1, -1) : parts.slice(0, -1));
-  const f = await (await d.getFileHandle(parts[parts.length - 1])).getFile();
-  return URL.createObjectURL(new Blob([await f.arrayBuffer()], { type: "text/html;charset=utf-8" }));
-}
+/* ---- 이벤트 ---- */
+document.getElementById("dList").addEventListener("click", e => {
+  const g = s => e.target.closest(s);
+  let x;
+  if ((x = g("[data-dsub]"))) return dAddCat(x.dataset.dsub);
+  if ((x = g("[data-dren]"))) return dRenameCat(x.dataset.dren);
+  if ((x = g("[data-ddel]"))) return dDeleteCat(x.dataset.ddel);
+  if ((x = g("[data-dedit]"))) return dOpenDlg(dItems[+x.dataset.dedit]);
+  if ((x = g("[data-dcopy]"))){ const it = dItems[+x.dataset.dcopy]; return dCopy(it.loc, it.kind === "url" ? "주소" : "경로"); }
+  if ((x = g("[data-dloc]"))) return dLocate(dItems[+x.dataset.dloc]);
+  if ((x = g("[data-dopen]"))) return dOpen(dItems[+x.dataset.dopen]);
+  if ((x = g("[data-dpdf]"))){ const f = pdfFiles.find(p => p.path === x.dataset.dpdf); if (f){ dCur = "p:" + f.path; renderData(); f.h.getFile().then(file => dView(f.name, pdfDirName + "/" + f.path, file)); } return; }
+  if ((x = g(".dcat"))){ const c = x.dataset.dcat || "\u0000"; dFold[c] = !dFold[c]; try{ localStorage.setItem("worklog-dfold", JSON.stringify(dFold)); }catch{} renderData(); }
+});
+/* 끌어서 다른 카테고리로 옮기기 (맥·PC) */
+let dDrag = null;
+document.getElementById("dList").addEventListener("dragstart", e => { const r = e.target.closest && e.target.closest("[data-di]"); if (!r) return; dDrag = dItems[+r.dataset.di]; e.dataTransfer.effectAllowed = "move"; try{ e.dataTransfer.setData("text/plain", dDrag.name); }catch{} });
+document.getElementById("dList").addEventListener("dragover", e => { const c = e.target.closest && e.target.closest(".dcat:not(.auto)"); if (!c || !dDrag) return; e.preventDefault(); document.querySelectorAll(".dcat.drop").forEach(x => x !== c && x.classList.remove("drop")); c.classList.add("drop"); });
+document.getElementById("dList").addEventListener("dragleave", e => { const c = e.target.closest && e.target.closest(".dcat"); if (c) c.classList.remove("drop"); });
+document.getElementById("dList").addEventListener("drop", e => { const c = e.target.closest && e.target.closest(".dcat:not(.auto)"); document.querySelectorAll(".dcat.drop").forEach(x => x.classList.remove("drop")); if (!c || !dDrag) return; e.preventDefault(); const it = dDrag; dDrag = null; dMove(it, c.dataset.dcat || ""); });
+document.getElementById("dList").addEventListener("dragend", () => { dDrag = null; document.querySelectorAll(".dcat.drop").forEach(x => x.classList.remove("drop")); });
+document.getElementById("dTags").addEventListener("click", e => { const b = e.target.closest("[data-dtag]"); if (!b) return; dTag = dTag === b.dataset.dtag ? "" : b.dataset.dtag; renderData(); });
+document.getElementById("pdfFrameWrap").addEventListener("click", e => {
+  const d = e.target.closest("[data-fdir]"), f = e.target.closest("[data-ffile]");
+  if (d) return dShowFolder(d.dataset.fdir);
+  if (f) return dOpenVault(f.dataset.ffile);
+});
+document.getElementById("pdfSearch").addEventListener("input", e => { dQuery = e.target.value; renderData(); });
+document.getElementById("pdfReload").onclick = () => loadPdfList();
+document.getElementById("dAddBtn").onclick = () => dOpenDlg(null);
+document.getElementById("dCatBtn").onclick = () => dAddCat("");
+document.getElementById("dCheck").onclick = () => dCheckLinks();
+document.getElementById("pdfNewTab").onclick = e => { const s = e.currentTarget.dataset.src || pdfUrl; if (s) window.open(s, "_blank"); };
 /* 새 탭: 클릭 즉시 빈 탭을 열고(팝업 차단 방지) 주소를 넣는다 */
 async function openInNewTab(getUrl){
   const w = window.open("about:blank", "_blank");
@@ -3051,24 +3375,13 @@ async function openInNewTab(getUrl){
     if (w) w.location.href = u; else window.open(u, "_blank");
   }catch(e){ if (w) w.close(); toast("파일을 열지 못했습니다: " + e.message); }
 }
-/* 목록 접기 · 왼쪽 목록 숨기기 (이 브라우저에만 기억) */
+/* 왼쪽 목록 숨기기 (이 브라우저에만 기억) */
 function applyPdfFold(){
-  const side = document.querySelector(".pdfside");
   let st = {}; try{ st = JSON.parse(localStorage.getItem("worklog-pdffold") || "{}"); }catch{}
-  side.classList.toggle("pdfclosed", !!st.pdf);
-  side.classList.toggle("htmlclosed", !!st.html);
   document.getElementById("pdfView").classList.toggle("noside", !!st.side);
   document.getElementById("sideToggle").textContent = st.side ? "▶ 목록 보이기" : "◀ 목록 숨기기";
 }
-function togglePdfFold(k){
-  let st = {}; try{ st = JSON.parse(localStorage.getItem("worklog-pdffold") || "{}"); }catch{}
-  st[k] = !st[k];
-  try{ localStorage.setItem("worklog-pdffold", JSON.stringify(st)); }catch{}
-  applyPdfFold();
-}
-document.getElementById("pdfFold").onclick = () => togglePdfFold("pdf");
-document.getElementById("htmlFold").onclick = () => togglePdfFold("html");
-document.getElementById("sideToggle").onclick = () => togglePdfFold("side");
+document.getElementById("sideToggle").onclick = () => { let st = {}; try{ st = JSON.parse(localStorage.getItem("worklog-pdffold") || "{}"); }catch{} st.side = !st.side; try{ localStorage.setItem("worklog-pdffold", JSON.stringify(st)); }catch{} applyPdfFold(); };
 applyPdfFold();
 
 /* ========= 메모 탭 =========

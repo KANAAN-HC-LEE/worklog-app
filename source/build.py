@@ -14,15 +14,6 @@ PATCHES = [
      'if (HOST) document.documentElement.classList.add(HOST.web ? "in-web" : "in-obsidian");'),
     ('.in-obsidian #btnChange, .in-obsidian [data-hnew], .in-obsidian #pdfNewTab{display:none !important}',
      '.in-obsidian #btnChange, .in-obsidian [data-hnew], .in-obsidian #pdfNewTab{display:none !important}\n.in-web #btnChange,.in-web #btnReorg{display:none !important}\n.in-web main{padding-bottom:56px}\n.ios-app header{padding-top:52px !important}'),
-    # PDF: 웹앱에서는 앱 안에서 바로 보기 (옵시디언 탭 대신)
-    ('if (!HOST && pdfCur && !document.querySelector("#pdfFrameWrap iframe"))',
-     'if ((!HOST || HOST.web) && pdfCur && !document.querySelector("#pdfFrameWrap iframe"))'),
-    ('if (HOST && !document.querySelector("#pdfFrameWrap iframe")) document.getElementById("pdfFrameWrap").innerHTML',
-     'if (HOST && !HOST.web && !document.querySelector("#pdfFrameWrap iframe")) document.getElementById("pdfFrameWrap").innerHTML'),
-    ('async function openPdf(f){\n  if (HOST){',
-     'async function openPdf(f){\n  if (HOST && !HOST.web){'),
-    ('if (nb && HOST){ const f = pdfFiles.find(x => x.path === nb.dataset.pnew); if (f) HOST.openFile(',
-     'if (nb && HOST && !HOST.web){ const f = pdfFiles.find(x => x.path === nb.dataset.pnew); if (f) HOST.openFile('),
 ]
 
 def main():
