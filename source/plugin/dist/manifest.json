@@ -1,0 +1,9 @@
+{
+  "id": "worklog-ios",
+  "name": "업무일지",
+  "version": "1.5.0",
+  "minAppVersion": "1.4.0",
+  "description": "업무일지 앱을 옵시디언 안에서 열고, 볼트와 웹앱(Supabase)·깃허브를 자동으로 맞춥니다. 맥·아이패드·아이폰 공통.",
+  "author": "HC Lee",
+  "isDesktopOnly": false
+}

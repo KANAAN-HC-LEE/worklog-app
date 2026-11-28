@@ -1,6 +1,8 @@
 // 플러그인 연결부 시험: 가짜 obsidian 모듈로 main.js 를 띄워 설정 → 동기화 → 오프라인 표시까지
 const Module = require("module"), fs = require("fs"), path = require("path");
 const MockGH = require("./mockgh");
+const MockSB = require("./mocksb");
+const msb = new MockSB(); const boss = msb.addUser("boss@x.com", { status: "active", is_root: true });
 let fails = 0; const check = (ok, msg) => { console.log((ok ? "✓ " : "✗ ") + msg); if (!ok) fails++; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gh = new MockGH(); gh.seed({ "0. 메인/- 0 업무일지.md": "업무일지\n", "메모/가.md": "가\n" });
@@ -34,6 +36,7 @@ const obsidian = {
   Platform: { isMobile: false, isDesktopApp: true }, TFile, TFolder,
   requestUrl: async ({ url, method, body, headers }) => {
     if (offline) throw new Error("net::ERR_INTERNET_DISCONNECTED");
+    if (url.startsWith("https://tidzulhmfcsupzxoxicd.supabase.co")){ const h = {}; for (const [k, v] of Object.entries(headers || {})) h[k.toLowerCase()] = v; const r = msb.handle(method, url, h, body ? JSON.parse(body) : null); return { status: r.status, json: r.body ? JSON.parse(r.body) : null }; }
     if (!/^Bearer github_pat_/.test(headers.Authorization)) return { status: 401, json: { message: "Bad credentials" } };
     const r = gh.handle(method, url, body ? JSON.parse(body) : null); return { status: r.status, json: JSON.parse(r.body) };
   },
@@ -73,6 +76,19 @@ const Plug = require(path.join(__dirname, "../plugin/dist/main.js"));
   check(/오프라인/.test(p.statusText()) && /아직 올리지 못한 변경 있음/.test(p.statusText()) && notices.some(n => /인터넷 연결이 없어/.test(n)), "오프라인: 못 올린 변경 있음 표시와 알림: " + p.statusText());
   offline = false; await p.syncNow(false);
   check(gh.headFiles()["메모/가.md"] === "오프라인에서 고침\n" && /^동기화됨/.test(p.statusText()), "연결되면 올라가고 표시가 돌아옴");
+  // 웹앱(Supabase) 동기화: 연결 코드 넣고 켜면 볼트 글 파일이 올라가고, 웹앱에서 고친 것이 내려옴
+  check(!/웹앱/.test(p.sb.text), "웹앱 동기화는 처음엔 표시 없음");
+  p.saveSbCfg({ on: true }); await p.syncNow(true);
+  check(notices.some(n => /연결 코드/.test(n)), "연결 코드가 없으면 안내");
+  p.saveSbCfg({ sbSess: { refresh: "r-" + boss } }); await p.syncNow(true);
+  check(msb.content(boss)["메모/가.md"] === "오프라인에서 고침\n" && /웹앱 ✓/.test(p.sb.text) && /깃허브 ✓/.test(p.sb.text), "웹앱에 올라가고 두 동기화 모두 표시: " + p.sb.text);
+  check(!JSON.stringify(msb.content(boss)).includes("r-"), "연결 코드는 웹앱 파일에 들어가지 않음");
+  msb.serverEdit(boss, "메모/가.md", () => "웹앱에서 고침\n");
+  await p.syncNow(false);
+  check(dec(files.get("메모/가.md").buf) === "웹앱에서 고침\n", "웹앱에서 고친 것이 볼트로");
+  check(gh.headFiles()["메모/가.md"] === "웹앱에서 고침\n", "깃허브(백업)에도 같은 내용이 올라감");
+  p.saveSbCfg({ sbSess: { refresh: "r-bad" } }); notices.length = 0; await p.syncNow(false);
+  check(/연결 코드가 없습니다/.test(p.sbStatusText()) && notices.some(n => /만료/.test(n)), "연결 코드가 만료되면 알림, 상태는 코드 없음: " + p.sbStatusText());
   console.log(fails ? `실패 ${fails}개` : "모두 통과");
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
