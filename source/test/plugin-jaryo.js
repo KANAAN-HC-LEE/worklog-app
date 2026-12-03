@@ -19,9 +19,9 @@ const VAULT = {
 };
 const ABS = { "/Users/hc.lee/Desktop/업무/회의록.html": "<h1 id=abs>맥 파일</h1>" };
 
-async function run(isMobile){
+async function run(isMobile, vp){
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: isMobile ? { width: 390, height: 844 } : { width: 1400, height: 900 } });
+  const page = await browser.newPage({ viewport: vp || (isMobile ? { width: 390, height: 844 } : { width: 1400, height: 900 }) });
   const errs = []; page.on("pageerror", e => errs.push(e.message));
   page.on("dialog", d => d.accept());
   await page.goto(BASE);
@@ -51,7 +51,7 @@ async function run(isMobile){
   await sleep(3000);
   const A = page.frames()[1];
   await A.evaluate(() => showTab("pdf")); await sleep(2500);
-  const tag = isMobile ? "[아이폰] " : "[맥] ";
+  const tag = vp ? "[아이패드] " : isMobile ? "[아이폰] " : "[맥] ";
   const txt = await A.textContent("#dList");
   check(/html 폴더 \(자동\)/.test(txt) && /주간회의록/.test(txt) && /관리팀/.test(txt), tag + "html 폴더 자동 목록 (하위 폴더 포함)");
   check(/pdf 폴더 \(자동\)/.test(txt) && /조직도/.test(txt), tag + "pdf 폴더 자동 목록");
@@ -83,12 +83,20 @@ async function run(isMobile){
   // 새 html 파일이 생기면 목록 다시 읽기
   await page.evaluate(() => { __files.set("0. 메인/자료/html/새 페이지.html", new TextEncoder().encode("<p>x</p>")); document.querySelector("iframe").contentWindow.__worklogRefresh({ files: true }); }); await sleep(1500);
   check(/새 페이지/.test(await A.textContent("#dList")), tag + "새 html 파일 알림 → 목록 갱신");
-  await page.screenshot({ path: OUT + `/pj-${isMobile ? "m" : "d"}.png` });
+  // 목록 숨기기 → 보기 칸이 화면 높이를 거의 다 씀
+  await A.click('[data-dhtml="주간회의록.html"]'); await sleep(1200);
+  const before = await A.$eval("#pdfFrameWrap", e => e.getBoundingClientRect().height);
+  await A.click("#sideToggle"); await sleep(800);
+  const after = await A.$eval("#pdfFrameWrap", e => e.getBoundingClientRect().height), vh = (vp || { height: isMobile ? 844 : 900 }).height;
+  check(after >= vh * 0.7, tag + `목록 숨기면 보기 칸이 커짐 (${Math.round(before)} → ${Math.round(after)}px, 화면 ${vh}px)`);
+  await page.screenshot({ path: OUT + `/pj-${vp ? "p" : isMobile ? "m" : "d"}-noside.png` });
+  await A.click("#sideToggle"); await sleep(500);
+  await page.screenshot({ path: OUT + `/pj-${vp ? "p" : isMobile ? "m" : "d"}.png` });
   check(await A.$eval(".tabs button[data-tab=notice]", b => b.hidden), tag + "공지 탭 숨김");
   check(!errs.length, tag + "스크립트 오류 없음 " + errs.join(" | "));
   await browser.close();
 }
 (async () => {
-  await run(false); await run(true);
+  await run(false); await run(true); await run(true, { width: 820, height: 1180 });
   console.log(fails ? `실패 ${fails}개` : "모두 통과"); process.exit(fails ? 1 : 0);
 })();
