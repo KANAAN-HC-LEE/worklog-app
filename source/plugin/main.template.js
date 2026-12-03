@@ -230,6 +230,22 @@ class WorklogView extends ItemView {
 }
 
 module.exports = class WorklogPlugin extends Plugin {
+  /* 「자료 색인.md」: 볼트 pdf·html 폴더의 파일 목록. 깃허브로 가서 아이패드·아이폰 웹앱이 이 목록을 보여 주고
+     누르면 옵시디언에서 연다 (PDF·HTML 파일 자체는 깃허브에 올리지 않음). 맥(데스크톱)에서만 만든다 */
+  async writeJaryoIndex(){
+    if (!Platform.isDesktopApp) return;
+    try{
+      const n = s => String(s).normalize("NFC"), base = NEW_MAIN + "/자료/";
+      const pick = (dir, re) => this.app.vault.getFiles().map(f => n(f.path)).filter(p => p.startsWith(base + dir + "/") && re.test(p)).sort((a, b) => a.localeCompare(b, "ko"));
+      const line = p => `- ${p.split("/").pop().replace(/\.[^.]+$/, "")} | ${p}`;
+      const pdf = pick("pdf", /\.pdf$/i), html = pick("html", /\.html?$/i);
+      const text = `%% 옵시디언 업무일지 플러그인이 자동으로 만드는 목록입니다. 고치지 마세요. %%\n\n## pdf\n${pdf.map(line).join("\n")}\n\n## html\n${html.map(line).join("\n")}\n`;
+      const path = base + "자료 색인.md", a = this.app.vault.adapter;
+      if (!(await a.exists(NEW_MAIN + "/자료"))) return;
+      if ((await a.exists(path)) && (await a.read(path)) === text) return;
+      await a.write(path, text);
+    }catch(e){ console.warn("자료 색인", e); }
+  }
   async onload(){
     const br = new Bridge(this);
     const app = this.app;
@@ -260,7 +276,7 @@ module.exports = class WorklogPlugin extends Plugin {
     let t = null;
     /* 자료 탭: 볼트에 PDF·HTML이 생기거나 지워지면 자동 목록을 다시 읽는다 */
     let tf = null;
-    const pingFiles = () => { clearTimeout(tf); tf = setTimeout(() => app.workspace.getLeavesOfType(VIEW_TYPE).forEach(l => l.view && l.view.refreshFiles && l.view.refreshFiles()), 2000); };
+    const pingFiles = () => { clearTimeout(tf); tf = setTimeout(() => { app.workspace.getLeavesOfType(VIEW_TYPE).forEach(l => l.view && l.view.refreshFiles && l.view.refreshFiles()); this.writeJaryoIndex(); }, 2000); };
     const ping = f => {
       if (f && /\.(pdf|html?)$/i.test(f.path)) return pingFiles();
       if (!f || !/\.md$/i.test(f.path)) return;
@@ -338,7 +354,7 @@ module.exports = class WorklogPlugin extends Plugin {
     this.registerInterval(window.setInterval(() => this.syncNow(false), 60000));
     this.registerDomEvent(window, "online", () => this.syncNow(false));
     this.registerDomEvent(document, "visibilitychange", () => { if (document.visibilityState === "visible") this.syncNow(false); });
-    app.workspace.onLayoutReady(() => setTimeout(() => this.syncNow(false), 3000));
+    app.workspace.onLayoutReady(() => { setTimeout(() => this.writeJaryoIndex(), 1500); setTimeout(() => this.syncNow(false), 3000); });
     this.paintStatus();
   }
   statusText(){
