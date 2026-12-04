@@ -226,9 +226,26 @@ class WorklogView extends ItemView {
   async onClose(){ if (this.frame){ this.frame.remove(); this.frame = null; } }
   reload(){ if (this.frame) this.frame.setAttr("srcdoc", APP_HTML); }
   refresh(){ try{ const w = this.frame && this.frame.contentWindow; if (w && w.__worklogRefresh) w.__worklogRefresh(); }catch{} }
+  refreshFiles(){ try{ const w = this.frame && this.frame.contentWindow; if (w && w.__worklogRefresh) w.__worklogRefresh({ files: true }); }catch{} }
 }
 
 module.exports = class WorklogPlugin extends Plugin {
+  /* 「자료 색인.md」: 볼트 pdf·html 폴더의 파일 목록. 깃허브로 가서 아이패드·아이폰 웹앱이 이 목록을 보여 주고
+     누르면 옵시디언에서 연다 (PDF·HTML 파일 자체는 깃허브에 올리지 않음). 맥(데스크톱)에서만 만든다 */
+  async writeJaryoIndex(){
+    if (!Platform.isDesktopApp) return;
+    try{
+      const n = s => String(s).normalize("NFC"), base = NEW_MAIN + "/자료/";
+      const pick = (dir, re) => this.app.vault.getFiles().map(f => n(f.path)).filter(p => p.startsWith(base + dir + "/") && re.test(p)).sort((a, b) => a.localeCompare(b, "ko"));
+      const line = p => `- ${p.split("/").pop().replace(/\.[^.]+$/, "")} | ${p}`;
+      const pdf = pick("pdf", /\.pdf$/i), html = pick("html", /\.html?$/i);
+      const text = `%% 옵시디언 업무일지 플러그인이 자동으로 만드는 목록입니다. 고치지 마세요. %%\n\n## pdf\n${pdf.map(line).join("\n")}\n\n## html\n${html.map(line).join("\n")}\n`;
+      const path = base + "자료 색인.md", a = this.app.vault.adapter;
+      if (!(await a.exists(NEW_MAIN + "/자료"))) return;
+      if ((await a.exists(path)) && (await a.read(path)) === text) return;
+      await a.write(path, text);
+    }catch(e){ console.warn("자료 색인", e); }
+  }
   async onload(){
     const br = new Bridge(this);
     const app = this.app;
@@ -238,12 +255,18 @@ module.exports = class WorklogPlugin extends Plugin {
       isMobile: Platform.isMobile,
       openLink: t => { if (t) app.workspace.openLinkText(String(t).replace(/\.md$/i, ""), "", "tab"); },
       openFile: async p => {
-        const f = app.vault.getAbstractFileByPath(p);
+        /* 맥 Finder로 넣은 파일은 이름이 다른 유니코드 형태(NFD)일 수 있어 같은 글자로 비교해 찾는다 */
+        const n = s => String(s).normalize("NFC");
+        let f = app.vault.getAbstractFileByPath(p);
+        if (!(f instanceof TFile)) f = app.vault.getFiles().find(x => n(x.path) === n(p));
         if (f instanceof TFile) await app.workspace.getLeaf("tab").openFile(f);
         else new Notice("파일을 찾지 못했습니다: " + p);
       },
       reorganize: () => this.reorganize(),
-      readAbs: Platform.isDesktopApp ? async p => { const b = await require("fs").promises.readFile(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } : null,
+      readAbs: Platform.isDesktopApp ? async p => {
+        if (p.startsWith("~/")) p = require("os").homedir() + p.slice(1);
+        const b = await require("fs").promises.readFile(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+      } : null,
     };
     this.registerView(VIEW_TYPE, leaf => new WorklogView(leaf));
     this.addRibbonIcon("calendar-check", "업무일지 열기", () => this.activate());
@@ -251,7 +274,11 @@ module.exports = class WorklogPlugin extends Plugin {
     this.addCommand({ id: "reorganize", name: "0. 메인 폴더로 정리하기", callback: () => this.reorganize() });
     /* 다른 기기에서 동기화된 변경 반영 (잠깐 모았다가 한 번만) */
     let t = null;
+    /* 자료 탭: 볼트에 PDF·HTML이 생기거나 지워지면 자동 목록을 다시 읽는다 */
+    let tf = null;
+    const pingFiles = () => { clearTimeout(tf); tf = setTimeout(() => { app.workspace.getLeavesOfType(VIEW_TYPE).forEach(l => l.view && l.view.refreshFiles && l.view.refreshFiles()); this.writeJaryoIndex(); }, 2000); };
     const ping = f => {
+      if (f && /\.(pdf|html?)$/i.test(f.path)) return pingFiles();
       if (!f || !/\.md$/i.test(f.path)) return;
       clearTimeout(t);
       t = setTimeout(() => app.workspace.getLeavesOfType(VIEW_TYPE).forEach(l => l.view && l.view.refresh && l.view.refresh()), 1500);
@@ -259,6 +286,9 @@ module.exports = class WorklogPlugin extends Plugin {
     this.registerEvent(app.vault.on("modify", ping));
     this.registerEvent(app.vault.on("create", ping));
     this.registerEvent(app.vault.on("delete", ping));
+    this.registerEvent(app.vault.on("rename", f => ping(f)));
+    /* 1.6.0: 볼트가 원본. 웹앱(Supabase) 자동 동기화는 한 번 꺼 둔다 (설정에서 다시 켤 수 있음) */
+    { const c = this.sbCfg(); if (!c.v160){ if (c.on) new Notice("업무일지 1.6.0: 볼트가 원본이 되도록 웹앱(Supabase) 자동 동기화를 껐습니다. 필요하면 설정에서 다시 켤 수 있습니다.", 12000); this.saveSbCfg({ on: false, v160: true }); } }
     this.setupSync();
   }
   onunload(){ delete window.__worklogHost; }
@@ -324,7 +354,7 @@ module.exports = class WorklogPlugin extends Plugin {
     this.registerInterval(window.setInterval(() => this.syncNow(false), 60000));
     this.registerDomEvent(window, "online", () => this.syncNow(false));
     this.registerDomEvent(document, "visibilitychange", () => { if (document.visibilityState === "visible") this.syncNow(false); });
-    app.workspace.onLayoutReady(() => setTimeout(() => this.syncNow(false), 3000));
+    app.workspace.onLayoutReady(() => { setTimeout(() => this.writeJaryoIndex(), 1500); setTimeout(() => this.syncNow(false), 3000); });
     this.paintStatus();
   }
   statusText(){

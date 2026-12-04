@@ -17,7 +17,9 @@ const vault = {
   getName: () => "IOS", getFiles: () => [...files.values()],
   getAbstractFileByPath: p => files.get(p) || (folders.has(p) ? new TFolder(p) : null),
   getAllLoadedFiles: () => [...files.values()],
-  adapter: { readBinary: async p => files.get(p).buf, read: async p => dec(files.get(p).buf) },
+  adapter: { readBinary: async p => files.get(p).buf, read: async p => dec(files.get(p).buf),
+    exists: async p => files.has(p) || folders.has(p) || [...files.keys()].some(k => k.startsWith(p + "/")),
+    write: async (p, t) => { const had = files.has(p); files.set(p, new TFile(p, enc(t), ++clock)); fire(had ? "modify" : "create", files.get(p)); } },
   modifyBinary: async (f, buf) => { files.set(f.path, new TFile(f.path, buf, ++clock)); fire("modify", files.get(f.path)); },
   createBinary: async (p, buf) => { files.set(p, new TFile(p, buf, ++clock)); fire("create", files.get(p)); },
   createFolder: async p => { folders.add(p); },
@@ -76,6 +78,17 @@ const Plug = require(path.join(__dirname, "../plugin/dist/main.js"));
   check(/오프라인/.test(p.statusText()) && /아직 올리지 못한 변경 있음/.test(p.statusText()) && notices.some(n => /인터넷 연결이 없어/.test(n)), "오프라인: 못 올린 변경 있음 표시와 알림: " + p.statusText());
   offline = false; await p.syncNow(false);
   check(gh.headFiles()["메모/가.md"] === "오프라인에서 고침\n" && /^동기화됨/.test(p.statusText()), "연결되면 올라가고 표시가 돌아옴");
+  // 1.7.0: 볼트 pdf·html은 깃허브에 안 올리고, 「자료 색인.md」로 목록만 올린다
+  files.set("0. 메인/자료/pdf/조직도.pdf", new TFile("0. 메인/자료/pdf/조직도.pdf", enc("%PDF-1.4"), ++clock));
+  files.set("0. 메인/자료/html/회의/주간회의록.html", new TFile("0. 메인/자료/html/회의/주간회의록.html", enc("<p>x</p>"), ++clock));
+  fire("create", files.get("0. 메인/자료/pdf/조직도.pdf")); await sleep(2600);
+  const idx = files.get("0. 메인/자료/자료 색인.md");
+  check(!!idx && /## pdf\n- 조직도 \| 0\. 메인\/자료\/pdf\/조직도\.pdf/.test(dec(idx.buf)) && /## html\n- 주간회의록 \| 0\. 메인\/자료\/html\/회의\/주간회의록\.html/.test(dec(idx.buf)), "볼트 pdf·html 목록으로 「자료 색인.md」를 만듦");
+  await p.syncNow(false); await sleep(500);
+  const H = gh.headFiles();
+  check(!!H["0. 메인/자료/자료 색인.md"] && !Object.keys(H).some(k => /\.(pdf|html)$/.test(k)), "깃허브에는 색인만 올라가고 pdf·html은 안 올라감");
+  const c1 = idx.stat.mtime; await p.writeJaryoIndex();
+  check(files.get("0. 메인/자료/자료 색인.md").stat.mtime === c1, "목록이 같으면 다시 쓰지 않음");
   // 웹앱(Supabase) 동기화: 연결 코드 넣고 켜면 볼트 글 파일이 올라가고, 웹앱에서 고친 것이 내려옴
   check(!/웹앱/.test(p.sb.text), "웹앱 동기화는 처음엔 표시 없음");
   p.saveSbCfg({ on: true }); await p.syncNow(true);

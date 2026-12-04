@@ -4,7 +4,8 @@
    양쪽 다 바뀐 파일은 더 최근에 고친 쪽을 남기고, 다른 쪽은 「_동기화 충돌/날짜 시각/경로」에 보관한다. */
 const SYNC_BACKUP_DIR = "_동기화 충돌";
 const SYNC_MAX_BYTES = 50 * 1024 * 1024;
-const syncSkip = p => p.split("/").some(s => s.startsWith(".")) || p === SYNC_BACKUP_DIR || p.startsWith(SYNC_BACKUP_DIR + "/");
+/* 깃허브에 올리지 않는 것: 점 경로, 충돌 보관 폴더, PDF·HTML(볼트에만 두고 옵시디언으로 봄) */
+const syncSkip = p => p.split("/").some(s => s.startsWith(".")) || p === SYNC_BACKUP_DIR || p.startsWith(SYNC_BACKUP_DIR + "/") || /\.(pdf|html?)$/i.test(p);
 const nfc = s => s.normalize("NFC");
 
 async function sha1Hex(u8){ const d = await crypto.subtle.digest("SHA-1", u8); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join(""); }
