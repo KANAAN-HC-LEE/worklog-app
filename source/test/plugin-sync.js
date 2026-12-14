@@ -13,12 +13,12 @@ class Vault {
   text(p){ const v = this.f.get(p); return v ? dec(v.buf) : undefined; }
   edit(p, t){ this.f.set(p, { buf: enc(t), mtime: (clock += 1000) }); }
 }
-function device(gh, vault, answers = []){
+function device(gh, vault, answers = [], extra = {}){
   const st = {};
   return new GhSync({
     http: async (method, url, body) => { const r = gh.handle(method, url, body); return { status: r.status, json: JSON.parse(r.body) }; },
     io: vault, store: { get: k => st[k], set: (k, v) => { st[k] = v; } },
-    cfg: () => ({ owner: "t", repo: "worklog-data", branch: "main", token: "x" }),
+    cfg: () => Object.assign({ owner: "t", repo: "worklog-data", branch: "main", token: "x" }, extra),
     confirm: async () => answers.length ? answers.shift() : true,
     now: () => new Date(clock),
   });
@@ -94,6 +94,36 @@ function device(gh, vault, answers = []){
   const A2 = device(gh, V, [false]); A2.store.set("lastCommit", A.store.get("lastCommit")); A2.store.set("hashes", A.store.get("hashes"));
   r = await A2.sync();
   check(r.delR === 0 && remote("대량/3.md") === "3\n" && V.text("대량/3.md") === "3\n", "한꺼번에 12개 지우기는 물어보고, 취소하면 볼트에 되살림");
+  // 10. 1.8.0 개인 저장소: 「0. 메인」 폴더만, PDF·HTML 포함
+  {
+    const P = new MockGH(); P.clock = clock; P.seed({ "README.md": "# obsidian-main\n" });
+    const pr = p => P.headFiles()[p];
+    const M = new Vault({ "0. 메인/- 0 업무일지.md": "본문\n", "0. 메인/자료/pdf/a.pdf": "%PDF", "0. 메인/자료/html/b.html": "<p>", "0-0. 업무일지/옛것.md": "옛\n", "카라비너 셋팅.md": "밖\n", "0. 메인/.비밀.md": "x" });
+    const opt = { repo: "obsidian-main", folder: "0. 메인", docs: true };
+    const D1 = device(P, M, [], opt);
+    r = await D1.sync();
+    const keys = Object.keys(P.headFiles()).sort();
+    check(r.up === 3 && pr("0. 메인/- 0 업무일지.md") === "본문\n" && pr("0. 메인/자료/pdf/a.pdf") === "%PDF" && pr("0. 메인/자료/html/b.html") === "<p>", "개인 저장소: 「0. 메인」 아래 글·PDF·HTML을 올림 " + keys.join(","));
+    check(!pr("0-0. 업무일지/옛것.md") && !pr("카라비너 셋팅.md") && !pr("0. 메인/.비밀.md"), "개인 저장소: 폴더 밖 파일과 점 파일은 올리지 않음");
+    check(pr("README.md") === "# obsidian-main\n" && M.text("README.md") === undefined, "개인 저장소: 저장소의 폴더 밖 파일(README)은 볼트로 내려오지도 지워지지도 않음");
+    // 다른 기기(새 볼트, 비어 있음) → 받기
+    const N = new Vault({});
+    const D2 = device(P, N, [], opt);
+    r = await D2.sync();
+    check(r.down === 3 && N.text("0. 메인/자료/pdf/a.pdf") === "%PDF" && N.f.size === 3, "새 볼트(다른 기기): 「0. 메인」만 내려받음");
+    N.edit("0. 메인/- 0 업무일지.md", "아이폰에서 고침\n"); N.edit("밖.md", "밖\n");
+    r = await D2.sync();
+    check(r.up === 1 && pr("0. 메인/- 0 업무일지.md") === "아이폰에서 고침\n" && !pr("밖.md"), "다른 기기에서 고친 것만 올라감 (폴더 밖 새 파일은 무시)");
+    r = await D1.sync();
+    check(r.down === 1 && M.text("0. 메인/- 0 업무일지.md") === "아이폰에서 고침\n" && M.text("카라비너 셋팅.md") === "밖\n", "맥 볼트로 내려오고 폴더 밖 파일은 그대로");
+    N.remove("0. 메인/자료/html/b.html");
+    r = await D2.sync(); await D1.sync();
+    check(!pr("0. 메인/자료/html/b.html") && M.text("0. 메인/자료/html/b.html") === undefined && M.text("0-0. 업무일지/옛것.md") === "옛\n", "지우기도 폴더 안에서만 양쪽으로");
+    // docs 꺼짐이면 예전처럼 PDF·HTML 제외
+    const { makeSkip } = require("../plugin/sync.js");
+    const sk = makeSkip({ folder: "0. 메인" }), sk0 = makeSkip({});
+    check(sk("0. 메인/a.pdf") && !sk("0. 메인/a.md") && sk("다른/a.md") && !sk0("다른/a.md") && sk0("x.html") && !sk("0. 메인/a.md".normalize("NFD")), "건너뛰기 규칙: 폴더·PDF 설정, 맥 NFD 이름도 폴더 안으로 봄");
+  }
   console.log(fails ? `실패 ${fails}개` : "모두 통과");
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
