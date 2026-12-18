@@ -7,6 +7,19 @@ const SYNC_MAX_BYTES = 50 * 1024 * 1024;
 /* 깃허브에 올리지 않는 것: 점 경로, 충돌 보관 폴더, PDF·HTML(볼트에만 두고 옵시디언으로 봄) */
 const syncSkip = p => p.split("/").some(s => s.startsWith(".")) || p === SYNC_BACKUP_DIR || p.startsWith(SYNC_BACKUP_DIR + "/") || /\.(pdf|html?)$/i.test(p);
 const nfc = s => s.normalize("NFC");
+/* 1.8.0: 개인 저장소 모드 — cfg().folder 가 있으면 그 폴더 아래만 맞춘다 (저장소 안 경로도 볼트와 같게 「0. 메인/…」).
+   cfg().docs 가 참이면 PDF·HTML도 올린다 (개인 비공개 저장소용). 폴더 밖 파일은 볼트·저장소 모두 건드리지 않는다. */
+function makeSkip(c){
+  const folder = c && c.folder ? nfc(String(c.folder).replace(/^\/+|\/+$/g, "")) : "";
+  const docs = !!(c && c.docs);
+  return p => {
+    const n = nfc(p);
+    if (n.split("/").some(s => s.startsWith(".")) || n === SYNC_BACKUP_DIR || n.startsWith(SYNC_BACKUP_DIR + "/")) return true;
+    if (!docs && /\.(pdf|html?)$/i.test(n)) return true;
+    if (folder && !n.startsWith(folder + "/")) return true;
+    return false;
+  };
+}
 
 async function sha1Hex(u8){ const d = await crypto.subtle.digest("SHA-1", u8); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join(""); }
 async function gitBlobSha(buf){
@@ -30,9 +43,10 @@ class GhSync {
   /* o.http(method, url, body) → { status, json }  (네트워크 오류면 throw)
      o.io: list() → [{path, mtime, size}], read(path) → ArrayBuffer, write(path, buf), remove(path)
      o.store: get(key), set(key, value)  (기기마다 따로: 토큰·기준점·해시 캐시)
-     o.cfg(): { owner, repo, branch, token }
+     o.cfg(): { owner, repo, branch, token, folder?, docs? }
      o.confirm(text) → Promise<boolean>   o.now() → Date */
   constructor(o){ Object.assign(this, o); if (!this.now) this.now = () => new Date(); }
+  skip(p){ return makeSkip(this.cfg())(p); }
   async api(method, path, body){
     const c = this.cfg();
     const r = await this.http(method, `https://api.github.com/repos/${c.owner}/${c.repo}${path}`, body);
@@ -54,9 +68,9 @@ class GhSync {
     }catch{ return 0; }
   }
   async localState(){
-    const cache = this.store.get("hashes") || {}, next = {}, map = new Map(), big = [];
+    const cache = this.store.get("hashes") || {}, next = {}, map = new Map(), big = [], skip = makeSkip(this.cfg());
     for (const f of await this.io.list()){
-      if (syncSkip(f.path)) continue;
+      if (skip(f.path)) continue;
       if (f.size > SYNC_MAX_BYTES){ big.push(f.path); continue; }
       const key = nfc(f.path), c = cache[f.path];
       let sha;
@@ -81,9 +95,9 @@ class GhSync {
     else if (last){ try{ base = await this.treeMap((await this.api("GET", `/git/commits/${last}`)).tree.sha); }catch{ base = null; } }
     const { map: local, big } = await this.localState();
 
-    const down = [], up = [], delL = [], delR = [], conflict = [];
+    const down = [], up = [], delL = [], delR = [], conflict = [], skip = makeSkip(c);
     for (const key of new Set([...local.keys(), ...remote.keys()])){
-      if (syncSkip(key)) continue;
+      if (skip(key)) continue;
       const L = local.get(key), R = remote.get(key), B = base ? base.get(key) : undefined;
       const l = L && L.sha, r = R && R.sha, b = B && B.sha;
       if (l === r) continue;
@@ -160,4 +174,4 @@ class GhSync {
     } finally { this.busy = false; }
   }
 }
-if (typeof module !== "undefined" && typeof require === "function" && !globalThis.__WORKLOG_PLUGIN__) module.exports = { GhSync, gitBlobSha, syncSkip, SYNC_BACKUP_DIR };
+if (typeof module !== "undefined" && typeof require === "function" && !globalThis.__WORKLOG_PLUGIN__) module.exports = { GhSync, gitBlobSha, syncSkip, makeSkip, SYNC_BACKUP_DIR };

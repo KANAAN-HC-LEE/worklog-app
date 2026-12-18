@@ -1,9 +1,9 @@
 {
   "id": "worklog-ios",
   "name": "업무일지",
-  "version": "1.7.0",
+  "version": "1.9.0",
   "minAppVersion": "1.4.0",
-  "description": "업무일지 앱을 옵시디언 안에서 엽니다. 볼트가 원본이고, 자료 탭에서 볼트의 PDF·HTML을 맥·아이패드·아이폰 모두에서 봅니다.",
+  "description": "업무일지 앱을 옵시디언 안에서 엽니다. 「0. 메인」 폴더를 개인 비공개 깃허브 저장소(obsidian-main)와 바로 맞춥니다.",
   "author": "HC Lee",
   "isDesktopOnly": false
 }

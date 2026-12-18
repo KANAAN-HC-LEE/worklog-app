@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""옵시디언 플러그인 만들기: main.template.js + sync.js + 앱 html → dist/main.js"""
+"""옵시디언 플러그인 만들기: main.template.js + sync.js + 앱 html → dist/main.js
+1.9.0부터 플러그인 화면 원본은 이 폴더의 app.html (웹앱과 따로 고친다). 인자로 다른 html을 줄 수도 있다."""
 import json, sys, os, re, zipfile
 here = os.path.dirname(os.path.abspath(__file__))
-app_path = sys.argv[1]
+app_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "app.html")
 app_html = open(app_path, encoding="utf8").read()
 # 웹앱 묶음(dist/app.html)을 쓰면 옆 파일(folders.js·drafts.js)을 html 안에 넣는다. 화면 번역(i18n)은 한국어만 쓰므로 뺀다.
 app_dir = os.path.dirname(os.path.abspath(app_path))
@@ -16,9 +17,7 @@ if re.search(r'<script src=', app_html): sys.exit("남은 외부 스크립트가
 t = open(os.path.join(here, "main.template.js"), encoding="utf8").read()
 sync = open(os.path.join(here, "sync.js"), encoding="utf8").read()
 sync = "\n".join(l for l in sync.split("\n") if not l.startswith("if (typeof module !== \"undefined\""))
-sbsync = open(os.path.join(here, "sbsync.js"), encoding="utf8").read()
-sbsync = "\n".join(l for l in sbsync.split("\n") if not l.startswith("if (typeof module !== \"undefined\""))
-out = t.replace("__SBSYNC_JS__", sbsync).replace("__SYNC_JS__", sync).replace("__APP_HTML__", json.dumps(app_html, ensure_ascii=False))
+out = t.replace("__SYNC_JS__", sync).replace("__APP_HTML__", json.dumps(app_html, ensure_ascii=False))
 d = os.path.join(here, "dist"); os.makedirs(d, exist_ok=True)
 open(os.path.join(d, "main.js"), "w", encoding="utf8").write(out)
 for f in ("manifest.json", "styles.css"): open(os.path.join(d, f), "w", encoding="utf8").write(open(os.path.join(here, f), encoding="utf8").read())

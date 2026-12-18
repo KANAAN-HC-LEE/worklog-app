@@ -167,8 +167,8 @@ async function setSetting(app, key, val){
 }
 
 __SYNC_JS__
-__SBSYNC_JS__
-const SB_URL = "https://tidzulhmfcsupzxoxicd.supabase.co", SB_KEY = "sb_publishable_1zNQWX35yKqDx7MU3r3D9Q_ugZFWkI7";
+/* 1.8.1: 동기화 대상은 개인 비공개 저장소 하나로 고정 (웹앱·Supabase·worklog-data 연결은 플러그인에서 뺐다. 데이터는 그쪽에 그대로 남아 있음) */
+const GH_OWNER = "KANAAN-HC-LEE", GH_REPO = "obsidian-main";
 
 /* ---------- 동기화 화면: 확인 창 · 설정 ---------- */
 class AskModal extends Modal {
@@ -188,21 +188,10 @@ class SyncSettingTab extends PluginSettingTab {
   display(){
     const p = this.plugin, c = this.containerEl, st = p.syncCfg();
     c.empty();
-    const sc = p.sbCfg();
-    c.createEl("h2", { text: "웹앱(Supabase) 동기화" });
-    c.createEl("p", { text: "새 웹앱(innovation-kanaan.github.io)과 볼트의 글 파일을 자동으로 맞춥니다. 옵시디언에서 고친 파일은 몇 초 뒤 웹앱으로, 웹앱에서 고친 파일은 1분 안에 볼트로 옵니다. 양쪽에서 같은 파일을 고쳤으면 더 최근 쪽을 남기고, 다른 쪽은 「" + SYNC_BACKUP_DIR + "」 폴더에 보관합니다. 사진·PDF는 볼트에만 둡니다." });
-    c.createEl("p", { text: "연결 코드는 웹앱 메뉴(오른쪽 아래) → 「옵시디언 연결 코드」에서 받습니다. 이 기기에만 저장되고 볼트에는 저장되지 않습니다. 같은 볼트를 iCloud로 여러 기기에서 쓴다면 맥 한 대에서만 켜도 충분합니다." }).style.opacity = ".8";
-    new Setting(c).setName("연결 코드").setDesc(sc.sbSess && sc.sbSess.refresh ? "연결됨 (새 코드를 넣으면 바뀝니다)" : "아직 없음").addText(t => { t.inputEl.type = "password"; t.setPlaceholder("웹앱에서 복사한 코드").onChange(v => { v = v.trim(); if (v.length > 8){ p.saveSbCfg({ sbSess: { refresh: v }, lastErr: null }); } }); });
-    new Setting(c).setName("이 기기에서 웹앱과 자동 동기화").addToggle(t => t.setValue(!!sc.on).onChange(v => { p.saveSbCfg({ on: v }); if (v) p.syncNow(true); p.paintStatus(); }));
-    const sinfo = new Setting(c).setName("상태").setDesc(p.sbStatusText());
-    sinfo.addButton(b => b.setButtonText("지금 동기화").setCta().onClick(async () => { await p.syncNow(true); sinfo.setDesc(p.sbStatusText()); }));
-    new Setting(c).setName("기준점 지우기").setDesc("처음 연결한 것처럼 볼트와 웹앱 전체를 다시 비교합니다. 다른 파일은 더 최근 쪽을 남깁니다.").addButton(b => b.setButtonText("다시 비교").onClick(() => { p.saveSbCfg({ sbBase: null, sbRemote: null, sbCursor: null, sbHashes: null }); new Notice("다음 동기화 때 전체를 다시 비교합니다"); }));
-    c.createEl("h2", { text: "깃허브 동기화 (예전 웹앱 · 백업)" });
-    c.createEl("p", { text: "켜 두면 옵시디언에서 고친 파일이 몇 초 뒤 깃허브(웹앱 데이터 저장소)로 올라가고, 웹앱에서 고친 파일은 1분 안에 볼트로 내려옵니다. 양쪽에서 같은 파일을 고쳤으면 더 최근 쪽을 남기고, 다른 쪽은 「" + SYNC_BACKUP_DIR + "」 폴더에 보관합니다." });
-    c.createEl("p", { text: "토큰은 이 기기에만 저장됩니다. 볼트 파일이나 깃허브에는 저장되지 않습니다. 같은 볼트를 iCloud로 여러 기기에서 쓴다면 맥 한 대에서만 켜도 충분합니다." }).style.opacity = ".8";
-    new Setting(c).setName("깃허브 계정").addText(t => t.setPlaceholder("KANAAN-HC-LEE").setValue(st.owner || "").onChange(v => p.saveSyncCfg({ owner: v.trim() })));
-    new Setting(c).setName("저장소").setDesc("웹앱 데이터 저장소 (비공개)").addText(t => t.setPlaceholder("worklog-data").setValue(st.repo || "").onChange(v => p.saveSyncCfg({ repo: v.trim() })));
-    new Setting(c).setName("토큰").setDesc("웹앱 로그인에 쓰는 것과 같은 토큰 (github_pat_…)").addText(t => { t.inputEl.type = "password"; t.setPlaceholder("github_pat_…").setValue(st.token || "").onChange(v => p.saveSyncCfg({ token: v.trim() })); });
+    c.createEl("h2", { text: "깃허브 동기화" });
+    c.createEl("p", { text: "「" + NEW_MAIN + "」 폴더 아래 파일만 비공개 저장소 " + GH_OWNER + "/" + GH_REPO + "와 맞춥니다 (글·사진·PDF·HTML). 옵시디언에서 고친 파일은 몇 초 뒤 올라가고, 다른 기기에서 고친 파일은 1분 안에(옵시디언을 다시 열면 바로) 내려옵니다. 양쪽에서 같은 파일을 고쳤으면 더 최근 쪽을 남기고, 다른 쪽은 「" + SYNC_BACKUP_DIR + "」 폴더에 보관합니다." });
+    c.createEl("p", { text: "토큰은 이 기기에만 저장됩니다. 볼트 파일이나 깃허브에는 저장되지 않습니다." }).style.opacity = ".8";
+    new Setting(c).setName("토큰").setDesc(st.token ? "넣어 둠 (새 토큰을 넣으면 바뀝니다)" : "github_pat_… (obsidian-main 저장소 Contents 읽기·쓰기 권한)").addText(t => { t.inputEl.type = "password"; t.setPlaceholder("github_pat_…").setValue(st.token || "").onChange(v => p.saveSyncCfg({ token: v.trim() })); });
     new Setting(c).setName("이 기기에서 자동 동기화").addToggle(t => t.setValue(!!st.on).onChange(v => { p.saveSyncCfg({ on: v }); if (v) p.syncNow(true); p.paintStatus(); }));
     const info = new Setting(c).setName("상태").setDesc(p.statusText());
     info.addButton(b => b.setButtonText("지금 동기화").setCta().onClick(async () => { await p.syncNow(true); info.setDesc(p.statusText()); }));
@@ -287,8 +276,9 @@ module.exports = class WorklogPlugin extends Plugin {
     this.registerEvent(app.vault.on("create", ping));
     this.registerEvent(app.vault.on("delete", ping));
     this.registerEvent(app.vault.on("rename", f => ping(f)));
-    /* 1.6.0: 볼트가 원본. 웹앱(Supabase) 자동 동기화는 한 번 꺼 둔다 (설정에서 다시 켤 수 있음) */
-    { const c = this.sbCfg(); if (!c.v160){ if (c.on) new Notice("업무일지 1.6.0: 볼트가 원본이 되도록 웹앱(Supabase) 자동 동기화를 껐습니다. 필요하면 설정에서 다시 켤 수 있습니다.", 12000); this.saveSbCfg({ on: false, v160: true }); } }
+    /* 1.8.1: 예전 웹앱(Supabase) 연결 코드는 이 기기에서 지운다. 깃허브는 개인 저장소로 바꾸고 기준점은 처음부터 */
+    try{ window.localStorage.removeItem("worklog-sb:" + app.vault.getName()); }catch{}
+    { const c = this.syncCfg(); if (c.owner !== GH_OWNER || c.repo !== GH_REPO || c.folder !== NEW_MAIN || !c.docs){ this.saveSyncCfg({ owner: GH_OWNER, repo: GH_REPO, folder: NEW_MAIN, docs: true }); if (c.on) new Notice("업무일지 1.8.1: 깃허브 동기화 대상을 개인 저장소(" + GH_REPO + " · " + NEW_MAIN + ")로 바꿨습니다.", 10000); } }
     this.setupSync();
   }
   onunload(){ delete window.__worklogHost; }
@@ -296,12 +286,16 @@ module.exports = class WorklogPlugin extends Plugin {
   /* ---------- 깃허브 동기화 ---------- */
   syncKey(){ return "worklog-sync:" + this.app.vault.getName(); }
   syncCfg(){ try{ return JSON.parse(window.localStorage.getItem(this.syncKey()) || "{}"); }catch{ return {}; } }
-  saveSyncCfg(patch){ const c = Object.assign(this.syncCfg(), patch); try{ window.localStorage.setItem(this.syncKey(), JSON.stringify(c)); }catch(e){ console.warn(e); } return c; }
+  saveSyncCfg(patch){
+    const old = this.syncCfg(), c = Object.assign({}, old, patch);
+    /* 저장소·폴더·PDF 설정이 바뀌면 기준점을 버리고 처음처럼 비교한다 (다른 저장소의 커밋을 기준으로 지우는 일이 없도록) */
+    const tgt = x => [x.owner || "", x.repo || "", x.folder || "", !!x.docs].join("|");
+    if (tgt(old) !== tgt(c)){ c.lastCommit = null; c.hashes = null; c.lastErr = null; } try{ window.localStorage.setItem(this.syncKey(), JSON.stringify(c)); }catch(e){ console.warn(e); } return c; }
   setupSync(){
     const app = this.app;
     this.selfWrite = new Map();
     this.sync = new GhSync({
-      cfg: () => { const c = this.syncCfg(); return { owner: c.owner || "KANAAN-HC-LEE", repo: c.repo || "worklog-data", branch: "main", token: c.token }; },
+      cfg: () => ({ owner: GH_OWNER, repo: GH_REPO, branch: "main", token: this.syncCfg().token, folder: NEW_MAIN, docs: true }),
       store: { get: k => this.syncCfg()[k], set: (k, v) => this.saveSyncCfg({ [k]: v }) },
       http: async (method, url, body) => {
         const tok = this.syncCfg().token;
@@ -324,29 +318,19 @@ module.exports = class WorklogPlugin extends Plugin {
       },
       confirm: text => new Promise(res => new AskModal(app, text, res).open()),
     });
-    this.sbEngine = new SbSync({
-      cfg: () => ({ url: SB_URL, key: SB_KEY }),
-      store: { get: k => this.sbCfg()[k], set: (k, v) => this.saveSbCfg({ [k]: v }) },
-      http: async (method, url, body, headers) => {
-        const r = await requestUrl({ url, method, throw: false, headers: Object.assign({}, headers, body ? { "Content-Type": "application/json" } : {}), body: body ? JSON.stringify(body) : undefined });
-        let json = null; try{ json = r.json; }catch{}
-        return { status: r.status, json };
-      },
-      io: this.io,
-      confirm: text => new Promise(res => new AskModal(app, text, res).open()),
-    });
     this.addSettingTab(new SyncSettingTab(app, this));
     this.statusEl = this.addStatusBarItem();
     this.statusEl.addClass("worklog-sync-status");
     this.statusEl.addEventListener("click", () => this.syncNow(true));
     this.addRibbonIcon("refresh-cw", "업무일지 동기화", () => this.syncNow(true));
-    this.addCommand({ id: "sync-now", name: "웹앱·깃허브와 지금 동기화", callback: () => this.syncNow(true) });
+    this.addCommand({ id: "sync-now", name: "깃허브와 지금 동기화", callback: () => this.syncNow(true) });
     let t = null;
     const changed = f => {
-      if (!f || syncSkip(f.path)) return;
+      if (!f) return;
+      if (this.sync.skip(f.path)) return;
       const w = this.selfWrite.get(f.path);
       if (w && Date.now() - w < 4000) return;
-      this.saveSyncCfg({ dirty: true }); if (!sbSkip(f.path)) this.saveSbCfg({ dirty: true }); this.paintStatus();
+      this.saveSyncCfg({ dirty: true }); this.paintStatus();
       clearTimeout(t); t = setTimeout(() => this.syncNow(false), 5000);
     };
     for (const ev of ["modify", "create", "delete"]) this.registerEvent(app.vault.on(ev, changed));
@@ -366,56 +350,14 @@ module.exports = class WorklogPlugin extends Plugin {
     if (c.lastErr) return (c.offline ? "오프라인" : "오류: " + c.lastErr) + (c.dirty ? " · 아직 올리지 못한 변경 있음" : "") + ` · 마지막 성공 ${at}`;
     return (c.dirty ? "올릴 변경 있음" : "동기화됨") + ` · ${at}`;
   }
-  sbKey(){ return "worklog-sb:" + this.app.vault.getName(); }
-  sbCfg(){ try{ return JSON.parse(window.localStorage.getItem(this.sbKey()) || "{}"); }catch{ return {}; } }
-  saveSbCfg(patch){ const c = Object.assign(this.sbCfg(), patch); try{ window.localStorage.setItem(this.sbKey(), JSON.stringify(c)); }catch(e){ console.warn(e); } return c; }
-  sbStatusText(){
-    const c = this.sbCfg();
-    if (!c.on) return "꺼짐 (설정 > 업무일지에서 켜기)";
-    if (!(c.sbSess && c.sbSess.refresh)) return "연결 코드가 없습니다";
-    const at = c.lastAt ? new Date(c.lastAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) : "아직 없음";
-    if (this.sbSyncing) return "맞추는 중…";
-    if (c.lastErr) return (c.offline ? "오프라인" : "오류: " + c.lastErr) + (c.dirty ? " · 아직 올리지 못한 변경 있음" : "") + ` · 마지막 성공 ${at}`;
-    return (c.dirty ? "올릴 변경 있음" : "동기화됨") + ` · ${at}`;
-  }
   paintStatus(){
     if (!this.statusEl) return;
-    const c = this.syncCfg(), s = this.sbCfg(), parts = [], tips = [];
-    if (s.on){ parts.push(`웹앱 ${this.sbSyncing ? "⟳" : s.lastErr ? "⚠" : s.dirty ? "•" : "✓"} ${this.sbStatusText().split(" · ")[0]}`); tips.push("웹앱 동기화: " + this.sbStatusText()); }
-    if (c.on){ parts.push(`깃허브 ${this.syncing ? "⟳" : c.lastErr ? "⚠" : c.dirty ? "•" : "✓"} ${this.statusText().split(" · ")[0]}`); tips.push("깃허브 동기화: " + this.statusText()); }
-    this.statusEl.setText(parts.length ? parts.join("  ") : "동기화 ⏸ 꺼짐");
-    this.statusEl.setAttr("title", (tips.join("\n") || "동기화가 꺼져 있습니다") + " (누르면 지금 동기화)");
-    this.statusEl.style.color = (c.on && c.lastErr) || (s.on && s.lastErr) ? "var(--text-error)" : "";
+    const c = this.syncCfg();
+    this.statusEl.setText(c.on ? `깃허브 ${this.syncing ? "⟳" : c.lastErr ? "⚠" : c.dirty ? "•" : "✓"} ${this.statusText().split(" · ")[0]}` : "동기화 ⏸ 꺼짐");
+    this.statusEl.setAttr("title", (c.on ? "깃허브 동기화: " + this.statusText() : "동기화가 꺼져 있습니다") + " (누르면 지금 동기화)");
+    this.statusEl.style.color = c.on && c.lastErr ? "var(--text-error)" : "";
   }
-  async syncNow(loud){
-    const s = this.sbCfg(), c = this.syncCfg();
-    if (loud && !s.on && !c.on){ new Notice("동기화가 꺼져 있습니다. 설정 > 업무일지에서 켜 주세요"); return; }
-    if (s.on) await this.sbSyncNow(loud);
-    if (c.on) await this.ghSyncNow(loud && !s.on);
-  }
-  async sbSyncNow(loud){
-    const c = this.sbCfg();
-    if (!(c.sbSess && c.sbSess.refresh)){ if (loud) new Notice("설정 > 업무일지에 웹앱의 「옵시디언 연결 코드」를 넣어 주세요"); return; }
-    if (this.sbSyncing){ this.sbAgain = true; return; }
-    this.sbSyncing = true; this.paintStatus();
-    const wasDirty = c.dirty; this.saveSbCfg({ dirty: false });
-    try{
-      const r = await this.sbEngine.sync();
-      this.saveSbCfg({ lastAt: Date.now(), lastErr: null, offline: false });
-      if (r && r.conflicts.length) new Notice(`웹앱 동기화: 양쪽에서 고친 파일 ${r.conflicts.length}개\n` + r.conflicts.slice(0, 5).map(x => `· ${x.path} → ${x.kept} 쪽을 남김`).join("\n") + `\n다른 쪽은 「${SYNC_BACKUP_DIR}/${r.stamp}」에 보관했습니다.`, 15000);
-      if (r && r.big.length) new Notice(`3MB가 넘는 글 파일 ${r.big.length}개는 웹앱에 올리지 않았습니다: ${r.big.slice(0, 3).join(", ")}`, 10000);
-      if (loud) new Notice(r ? `웹앱 동기화 완료 · 올림 ${r.up + r.delR} · 받음 ${r.down + r.delL}` : "웹앱 동기화 완료", 4000);
-    }catch(e){
-      console.warn("웹앱 동기화 실패", e);
-      const offline = !e.status, msg = e.message || String(e);
-      this.saveSbCfg({ lastErr: msg, offline, dirty: !!(wasDirty || this.sbCfg().dirty) });
-      if (loud || e.auth || (!this.sbWarned && this.sbCfg().dirty)){ new Notice(offline ? "인터넷 연결이 없어 웹앱에 올리지 못했습니다. 연결되면 자동으로 올립니다." : "웹앱 동기화 오류: " + msg, 8000); this.sbWarned = true; }
-    }finally{
-      this.sbSyncing = false; this.paintStatus();
-      if (!this.sbCfg().lastErr) this.sbWarned = false;
-      if (this.sbAgain){ this.sbAgain = false; setTimeout(() => this.sbSyncNow(false), 500); }
-    }
-  }
+  async syncNow(loud){ await this.ghSyncNow(loud); }
   async ghSyncNow(loud){
     const c = this.syncCfg();
     if (!c.on || !c.token){ if (loud) new Notice(c.on ? "설정 > 업무일지에서 깃허브 토큰을 넣어 주세요" : "깃허브 동기화가 꺼져 있습니다. 설정 > 업무일지에서 켜 주세요"); return; }
@@ -430,7 +372,7 @@ module.exports = class WorklogPlugin extends Plugin {
       if (loud) new Notice(r ? `깃허브 동기화 완료 · 올림 ${r.up + r.delR} · 받음 ${r.down + r.delL}` : "깃허브 동기화 완료", 4000);
     }catch(e){
       console.warn("깃허브 동기화 실패", e);
-      const offline = !e.status, msg = e.status === 401 ? "토큰이 맞지 않거나 만료됐습니다" : e.status === 404 ? "저장소를 찾지 못했습니다 (계정·저장소 이름, 토큰 권한 확인)" : (e.message || String(e));
+      const offline = !e.status, msg = e.status === 401 ? "토큰이 맞지 않거나 만료됐습니다" : e.status === 404 || e.status === 403 ? "저장소를 찾지 못했거나 권한이 없습니다 (계정·저장소 이름, 토큰의 저장소 권한 확인)" : (e.message || String(e));
       this.saveSyncCfg({ lastErr: msg, offline, dirty: !!(wasDirty || this.syncCfg().dirty) });
       const now = this.syncCfg();
       if (loud || (!this.warned && now.dirty)){ new Notice(offline ? "인터넷 연결이 없어 깃허브에 올리지 못했습니다. 연결되면 자동으로 올립니다." : "깃허브 동기화 오류: " + msg, 8000); this.warned = true; }
