@@ -26,6 +26,7 @@ class Bridge {
     else { try{ await this.app.vault.createFolder(p); }catch(e){ if (!(await this.stat(p))) await this.adapter.mkdir(p); } }
   }
   async writeText(p, text){
+    if (this.plugin.markEdited) this.plugin.markEdited(p);
     if (isHiddenPath(p)) { await this.ensureFolder(p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : ""); return this.adapter.write(p, text); }
     const f = this.app.vault.getAbstractFileByPath(p);
     if (f instanceof TFile) return this.app.vault.modify(f, text);
@@ -232,6 +233,7 @@ module.exports = class WorklogPlugin extends Plugin {
       const path = base + "자료 색인.md", a = this.app.vault.adapter;
       if (!(await a.exists(NEW_MAIN + "/자료"))) return;
       if ((await a.exists(path)) && (await a.read(path)) === text) return;
+      this.markEdited(path);
       await a.write(path, text);
     }catch(e){ console.warn("자료 색인", e); }
   }
@@ -330,16 +332,28 @@ module.exports = class WorklogPlugin extends Plugin {
       if (this.sync.skip(f.path)) return;
       const w = this.selfWrite.get(f.path);
       if (w && Date.now() - w < 4000) return;
+      /* 지금 보고 있는 파일이 바뀌면(읽기 화면 체크박스 등) 이 기기에서 고친 것으로 본다 */
+      const act = app.workspace.getActiveFile && app.workspace.getActiveFile();
+      if (act && act.path === f.path && document.hasFocus()) this.markEdited(f.path);
       this.saveSyncCfg({ dirty: true }); this.paintStatus();
       clearTimeout(t); t = setTimeout(() => this.syncNow(false), 5000);
     };
     for (const ev of ["modify", "create", "delete"]) this.registerEvent(app.vault.on(ev, changed));
+    /* 편집기에서 직접 친 글자 → 「이 기기에서 고침」 (아이클라우드·단축어가 되살린 옛 내용과 구별) */
+    this.registerEvent(app.workspace.on("editor-change", (ed, info) => { const f = info && info.file; if (f && f.path) this.markEdited(f.path); }));
     this.registerEvent(app.vault.on("rename", (f, old) => { changed(f); changed({ path: old }); }));
     this.registerInterval(window.setInterval(() => this.syncNow(false), 60000));
     this.registerDomEvent(window, "online", () => this.syncNow(false));
     this.registerDomEvent(document, "visibilitychange", () => { if (document.visibilityState === "visible") this.syncNow(false); });
     app.workspace.onLayoutReady(() => { setTimeout(() => this.writeJaryoIndex(), 1500); setTimeout(() => this.syncNow(false), 3000); });
     this.paintStatus();
+  }
+  /* 이 기기에서 사람이 고친 파일 표시 (다음 동기화 때 올려도 되는 변경). 동기화 엔진이 반영 후 지운다 */
+  markEdited(p){
+    if (!p) return;
+    const cur = this.syncCfg().edited || {}, t = Date.now();
+    if (cur[p] && t - cur[p] < 2000) return;
+    this.saveSyncCfg({ edited: Object.assign({}, cur, { [p]: t }) });
   }
   statusText(){
     const c = this.syncCfg();
@@ -368,6 +382,7 @@ module.exports = class WorklogPlugin extends Plugin {
       const r = await this.sync.sync();
       this.saveSyncCfg({ lastAt: Date.now(), lastErr: null, offline: false });
       if (r && r.conflicts.length) new Notice(`깃허브 동기화: 양쪽에서 고친 파일 ${r.conflicts.length}개\n` + r.conflicts.slice(0, 5).map(x => `· ${x.path} → ${x.kept} 쪽을 남김`).join("\n") + `\n다른 쪽은 「${SYNC_BACKUP_DIR}/${r.stamp}」에 보관했습니다.`, 15000);
+      if (r && r.stale && r.stale.length) new Notice(`깃허브 동기화: 옛 내용으로 되돌아간 파일 ${r.stale.length}개는 올리지 않고 최신 내용으로 맞췄습니다\n` + r.stale.slice(0, 5).map(p => "· " + p).join("\n") + `\n되돌아갔던 내용은 「${SYNC_BACKUP_DIR}/${r.stamp}」에 보관`, 15000);
       if (r && r.big.length) new Notice(`50MB가 넘는 파일 ${r.big.length}개는 깃허브에 올리지 않았습니다: ${r.big.slice(0, 3).join(", ")}`, 10000);
       if (loud) new Notice(r ? `깃허브 동기화 완료 · 올림 ${r.up + r.delR} · 받음 ${r.down + r.delL}` : "깃허브 동기화 완료", 4000);
     }catch(e){

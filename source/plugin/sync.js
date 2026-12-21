@@ -1,7 +1,9 @@
 /* ---------- 깃허브 동기화 (볼트 ↔ worklog-data 저장소) ----------
    옵시디언에서 고친 파일은 깃허브로 올리고, 웹앱에서 고친 파일은 볼트로 내려받는다.
    기준점: 이 기기가 마지막으로 맞춘 커밋(lastCommit). 그때와 비교해 바뀐 쪽을 따른다.
-   양쪽 다 바뀐 파일은 더 최근에 고친 쪽을 남기고, 다른 쪽은 「_동기화 충돌/날짜 시각/경로」에 보관한다. */
+   양쪽 다 바뀐 파일은 더 최근에 고친 쪽을 남기고, 다른 쪽은 「_동기화 충돌/날짜 시각/경로」에 보관한다.
+   1.9.1: 이 기기에서 직접 고치지 않았는데(store "edited"에 없음) 볼트 파일이 깃허브에 예전에 있던 내용과 똑같아졌다면
+   아이클라우드·단축어 등이 옛 내용을 되살린 것으로 보고 올리지 않는다. 깃허브 최신 내용으로 맞추고 볼트 쪽은 「옛 내용」으로 보관. */
 const SYNC_BACKUP_DIR = "_동기화 충돌";
 const SYNC_MAX_BYTES = 50 * 1024 * 1024;
 /* 깃허브에 올리지 않는 것: 점 경로, 충돌 보관 폴더, PDF·HTML(볼트에만 두고 옵시디언으로 봄) */
@@ -67,6 +69,20 @@ class GhSync {
       return c ? new Date((c.committer && c.committer.date) || (c.author && c.author.date)).getTime() : 0;
     }catch{ return 0; }
   }
+  /* 볼트 내용(sha)이 이 파일의 지난 깃허브 버전(최근 20번 안) 중 하나와 같은가 — 지금 깃허브 내용은 빼고 */
+  async isOldVersion(R, sha, head){
+    if (!R || !sha || sha === R.sha) return false;
+    const enc = R.path.split("/").map(encodeURIComponent).join("/");
+    let list;
+    try{ list = await this.api("GET", `/commits?sha=${head}&path=${encodeURIComponent(R.path)}&per_page=20`); }catch{ return false; }
+    for (const c of list || []){
+      try{
+        const f = await this.api("GET", `/contents/${enc}?ref=${c.sha}`);
+        if (f && f.sha === sha) return true;
+      }catch{ /* 그 버전에서 지워진 파일 등 */ }
+    }
+    return false;
+  }
   async localState(){
     const cache = this.store.get("hashes") || {}, next = {}, map = new Map(), big = [], skip = makeSkip(this.cfg());
     for (const f of await this.io.list()){
@@ -94,8 +110,10 @@ class GhSync {
     if (last === head) base = remote;
     else if (last){ try{ base = await this.treeMap((await this.api("GET", `/git/commits/${last}`)).tree.sha); }catch{ base = null; } }
     const { map: local, big } = await this.localState();
+    const startedAt = this.now().getTime(), edited = Object.assign({}, this.store.get("edited") || {});
+    const editedHere = L => !!(edited[L.path] || edited[nfc(L.path)]);
 
-    const down = [], up = [], delL = [], delR = [], conflict = [], skip = makeSkip(c);
+    const down = [], up = [], delL = [], delR = [], conflict = [], stale = [], skip = makeSkip(c);
     for (const key of new Set([...local.keys(), ...remote.keys()])){
       if (skip(key)) continue;
       const L = local.get(key), R = remote.get(key), B = base ? base.get(key) : undefined;
@@ -104,10 +122,14 @@ class GhSync {
       if (big.includes(L && L.path)) continue;
       if (base){
         if (l === b){ (r ? down : delL).push(key); continue; }     // 웹앱 쪽만 바뀜
-        if (r === b){ (l ? up : delR).push(key); continue; }       // 옵시디언 쪽만 바뀜
+        if (r === b){                                               // 옵시디언 쪽만 바뀜
+          if (l && r && !editedHere(L) && await this.isOldVersion(R, l, head)){ stale.push(key); continue; }
+          (l ? up : delR).push(key); continue;
+        }
       }
       if (!l){ down.push(key); continue; }                          // 한쪽에만 있음 → 살린다
       if (!r){ up.push(key); continue; }
+      if (!editedHere(L) && await this.isOldVersion(R, l, head)){ stale.push(key); continue; }
       conflict.push(key);
     }
     /* 한꺼번에 많이 지우려 하면 먼저 묻기 (아니면 지우지 않고 되살림) */
@@ -132,6 +154,12 @@ class GhSync {
         down.push(key);
       }
       kept.push({ path: L.path, kept: localWins ? "옵시디언" : "웹앱" });
+    }
+    /* 옛 내용으로 되돌아간 볼트 파일: 볼트 쪽은 보관하고 깃허브 최신 내용으로 */
+    for (const key of stale){
+      const L = local.get(key);
+      await this.backup(stamp, L.path, await this.io.read(L.path), "옛 내용");
+      down.push(key);
     }
     /* 내려받기 · 볼트에서 지우기 */
     for (const key of down){
@@ -158,7 +186,11 @@ class GhSync {
       newHead = cm.sha;
     }
     this.store.set("lastCommit", newHead);
-    return { down: down.length, up: up.length, delL: delL.length, delR: delR.length, conflicts: kept, big, stamp };
+    /* 이번에 반영한 「이 기기에서 고침」 표시는 지운다 (맞추는 동안 새로 고친 것은 남김) */
+    const now = Object.assign({}, this.store.get("edited") || {});
+    for (const p of Object.keys(now)) if (now[p] <= startedAt) delete now[p];
+    this.store.set("edited", now);
+    return { down: down.length, up: up.length, delL: delL.length, delR: delR.length, conflicts: kept, stale: stale.map(k => local.get(k).path), big, stamp };
   }
   async backup(stamp, path, buf, side){
     const dot = path.lastIndexOf("."), slash = path.lastIndexOf("/");
