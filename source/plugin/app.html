@@ -974,11 +974,14 @@ async function loadAll(){
     if (f) files[key] = f;
     list.push({ key, type, title, target });
   }
+  /* 1.9.1: 「- 0 업무일지.md」에 ![[Siri]]가 없으면 Siri.md 파일이 실제로 있을 때만 칸을 보인다 (지우면 사라지게) */
   if (!list.some(p => p.type === "siri")){
     const f = await resolveLink(SIRI_NAME);
-    if (f && /^siri\.md$/i.test(f.name)) files.siri = f;
-    const at = list.findIndex(p => p.type === "todo");
-    list.splice(at >= 0 ? at + 1 : 0, 0, { key: "siri", type: "siri", title: "Siri", target: SIRI_NAME, virtual: true });
+    if (f && /^siri\.md$/i.test(f.name)){
+      files.siri = f;
+      const at = list.findIndex(p => p.type === "todo");
+      list.splice(at >= 0 ? at + 1 : 0, 0, { key: "siri", type: "siri", title: "Siri", target: SIRI_NAME, virtual: true });
+    }
   }
   panels = list;
   for (const [k, f] of Object.entries(pageSpecs)) files[k] = f;

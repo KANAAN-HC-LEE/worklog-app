@@ -25,7 +25,10 @@ const vault = {
   trash: async f => { files.delete(f.path); fire("delete", f); },
   on: (ev, h) => { (handlers[ev] = handlers[ev] || []).push(h); return {}; },
 };
-const userEdit = (p, t) => { files.set(p, new TFile(p, enc(t), ++clock)); fire("modify", files.get(p)); };
+const wsH = {};
+/* 사람이 편집기에서 고침 (editor-change) · 바깥(아이클라우드 등)에서 바뀜 (modify만) */
+const userEdit = (p, t) => { files.set(p, new TFile(p, enc(t), ++clock)); (wsH["editor-change"] || []).forEach(h => h({}, { file: files.get(p) })); fire("modify", files.get(p)); };
+const outsideEdit = (p, t) => { files.set(p, new TFile(p, enc(t), ++clock)); fire("modify", files.get(p)); };
 for (const [p, t] of Object.entries(gh.headFiles())) if (p !== "README.md") files.set(p, new TFile(p, enc(t), clock));
 const obsidian = {
   Plugin: class { constructor(app){ this.app = app; } registerView(){} addRibbonIcon(){} addCommand(){} registerEvent(){} addSettingTab(t){ this.tab = t; }
@@ -44,7 +47,7 @@ const obsidian = {
   },
 };
 global.window = { localStorage: (() => { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; })(), setInterval: () => 0, setTimeout };
-global.document = { visibilityState: "visible" };
+global.document = { visibilityState: "visible", hasFocus: () => true };
 const origLoad = Module._load;
 Module._load = function(req, ...a){ return req === "obsidian" ? obsidian : origLoad.call(this, req, ...a); };
 const Plug = require(path.join(__dirname, "../plugin/dist/main.js"));
@@ -53,7 +56,7 @@ window.localStorage.setItem("worklog-sync:IOS", JSON.stringify({ owner: "KANAAN-
 window.localStorage.setItem("worklog-sb:IOS", JSON.stringify({ on: true, sbSess: { refresh: "비밀" } }));
 files.set("카라비너 셋팅.md", new TFile("카라비너 셋팅.md", enc("밖\n"), clock));
 (async () => {
-  const app = { vault, workspace: { getLeavesOfType: () => [], onLayoutReady: f => f() }, fileManager: {} };
+  const app = { vault, workspace: { getLeavesOfType: () => [], onLayoutReady: f => f(), on: (ev, h) => { (wsH[ev] = wsH[ev] || []).push(h); return {}; }, getActiveFile: () => null }, fileManager: {} };
   const p = new Plug(app); await p.onload();
   check(/꺼짐/.test(p.sb.text), "처음엔 꺼짐 표시: " + p.sb.text);
   { const c = p.syncCfg(); check(c.repo === "obsidian-main" && c.folder === "0. 메인" && c.docs && !c.lastCommit, "예전 설정은 개인 저장소로 바뀌고 기준점은 처음부터: " + JSON.stringify(c)); }
@@ -92,6 +95,17 @@ files.set("카라비너 셋팅.md", new TFile("카라비너 셋팅.md", enc("밖
   check(H["0. 메인/자료/pdf/조직도.pdf"] === "%PDF-1.4" && !!H["0. 메인/자료/자료 색인.md"], "pdf와 자료 색인이 올라감");
   check(!H["카라비너 셋팅.md"] && H["README.md"] === "# obsidian-main\n" && !files.has("README.md"), "폴더 밖 파일은 올리지도 내려받지도 않음");
   check(sbCalls === 0, "웹앱(Supabase)으로는 아무것도 보내지 않음");
+  // 1.9.1: 편집기에서 지운 줄이 바깥에서 옛 내용 그대로 되살아나면 올리지 않음
+  {
+    const S = "0. 메인/메모/가.md", before = gh.headFiles()[S];
+    userEdit(S, ""); await sleep(5500);
+    check(gh.headFiles()[S] === "" && !Object.keys(p.syncCfg().edited || {}).length, "편집기에서 지운 내용은 올라가고 「고침」 표시는 비워짐");
+    notices.length = 0;
+    outsideEdit(S, before); await sleep(5500);
+    check(gh.headFiles()[S] === "" && dec(files.get(S).buf) === "" && notices.some(n => /옛 내용으로 되돌아간 파일 1개/.test(n)), "바깥에서 옛 내용이 되살아나면 올리지 않고 최신 내용으로 되돌림");
+    await sleep(4000); userEdit(S, before); await sleep(5500);
+    check(gh.headFiles()[S] === before, "편집기에서 직접 옛 모양으로 되돌리면 올라감");
+  }
   console.log(fails ? `실패 ${fails}개` : "모두 통과");
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

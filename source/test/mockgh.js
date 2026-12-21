@@ -17,11 +17,12 @@ class MockGH {
     if ((m = p.match(/\/git\/ref\/heads\/(.+)$/))) return this.ref ? j(200, { object: { sha: this.ref } }) : j(409, { message: "Git Repository is empty." });
     if ((m = p.match(/\/contents\/(.+)$/)) && method === "PUT") { const t = new Map(); t.set(m[1], this.blob(Buffer.from(body.content, "base64"))); this.ref = this.mkCommit(this.mkTree(t), [], body.message); return j(201, {}); }
     if (p.match(/\/repos\/[^/]+\/[^/]+\/commits$/) && method === "GET") {
-      const path = u.searchParams.get("path"); let sha = u.searchParams.get("sha") || this.ref;
-      while (sha) { const c = this.commits.get(sha), cur = this.trees.get(c.tree).get(path), par = c.parents[0] ? this.trees.get(this.commits.get(c.parents[0]).tree).get(path) : undefined;
-        if (cur !== par) return j(200, [{ sha, commit: { message: c.message, committer: { date: c.date }, author: { date: c.date } } }]); sha = c.parents[0]; }
-      return j(200, []);
+      const path = u.searchParams.get("path"), per = +(u.searchParams.get("per_page") || 30); let sha = u.searchParams.get("sha") || this.ref; const out = [];
+      while (sha && out.length < per) { const c = this.commits.get(sha), cur = this.trees.get(c.tree).get(path), par = c.parents[0] ? this.trees.get(this.commits.get(c.parents[0]).tree).get(path) : undefined;
+        if (cur !== par) out.push({ sha, commit: { message: c.message, committer: { date: c.date }, author: { date: c.date } } }); sha = c.parents[0]; }
+      return j(200, out);
     }
+    if ((m = p.match(/\/contents\/(.+)$/)) && method === "GET") { const c = this.commits.get(u.searchParams.get("ref") || this.ref), b = c && this.trees.get(c.tree).get(m[1]); return b ? j(200, { sha: b, path: m[1] }) : j(404, { message: "Not Found" }); }
     if ((m = p.match(/\/git\/commits\/([0-9a-f]+)$/))) { const c = this.commits.get(m[1]); return c ? j(200, { sha: m[1], tree: { sha: c.tree }, message: c.message }) : j(404, { message: "nf" }); }
     if ((m = p.match(/\/git\/commits$/)) && method === "POST") return j(201, { sha: this.mkCommit(body.tree, body.parents, body.message) });
     if ((m = p.match(/\/git\/trees\/([0-9a-f]+)$/))) { const t = this.trees.get(m[1]); return j(200, { sha: m[1], tree: [...t].map(([path, sha]) => ({ path, sha, type: "blob", mode: "100644", size: this.blobs.get(sha).length })), truncated: false }); }

@@ -124,6 +124,39 @@ function device(gh, vault, answers = [], extra = {}){
     const sk = makeSkip({ folder: "0. 메인" }), sk0 = makeSkip({});
     check(sk("0. 메인/a.pdf") && !sk("0. 메인/a.md") && sk("다른/a.md") && !sk0("다른/a.md") && sk0("x.html") && !sk("0. 메인/a.md".normalize("NFD")), "건너뛰기 규칙: 폴더·PDF 설정, 맥 NFD 이름도 폴더 안으로 봄");
   }
+  // 11. 1.9.1: 다른 기기에서 지운 줄이 옛 내용 그대로 되살아나면 올리지 않음 (Siri.md 사례)
+  {
+    const P = new MockGH(); P.clock = clock;
+    const S = "0. 메인/업무일지 구성품/Siri.md", OLD = "\n2026-01-01 09:00 예전 메모";
+    P.seed({ [S]: OLD });
+    const opt = { repo: "obsidian-main", folder: "0. 메인", docs: true };
+    const pr = () => P.headFiles()[S];
+    const MV = new Vault({ [S]: OLD }), IV = new Vault({ [S]: OLD });
+    const Mac = device(P, MV, [], opt), Ipad = device(P, IV, [], opt);
+    await Mac.sync(); await Ipad.sync();
+    MV.edit(S, ""); Mac.store.set("edited", { [S]: clock });            // 맥에서 줄을 지움
+    r = await Mac.sync();
+    check(r.up === 1 && pr() === "" && !Object.keys(Mac.store.get("edited")).length, "맥에서 지운 내용이 올라가고 「고침」 표시는 비워짐");
+    await Ipad.sync();
+    check(IV.text(S) === "", "아이패드로 지운 내용이 내려감");
+    clock += 60000; IV.edit(S, OLD);                                       // 아이클라우드·단축어가 옛 내용을 되살림 (사람이 고친 것 아님)
+    r = await Ipad.sync();
+    const bk = [...IV.f.keys()].find(p => p.endsWith("Siri (옛 내용).md"));
+    check(r.up === 0 && r.stale.length === 1 && pr() === "" && IV.text(S) === "" && bk && IV.text(bk) === OLD, "되살아난 옛 내용은 올리지 않고 최신(지운) 내용으로 맞춤, 옛 내용은 보관 " + bk);
+    // 사람이 직접 옛 모양으로 되돌린 경우(추가했다 지움 등)는 올림
+    clock += 60000; IV.edit(S, OLD); Ipad.store.set("edited", { [S]: clock });
+    r = await Ipad.sync();
+    check(r.up === 1 && pr() === OLD, "이 기기에서 직접 고친 것이면 옛 내용과 같아도 올림");
+    // 새 내용(단축어가 새 메모를 붙임)은 표시가 없어도 올림
+    clock += 60000; IV.edit(S, OLD + "\n새 메모");
+    r = await Ipad.sync();
+    check(r.up === 1 && /새 메모/.test(pr()), "처음 보는 새 내용은 그대로 올림");
+    // 기준점 없는 기기의 오래된 볼트(최근 시각)도 옛 내용이면 깃허브 쪽을 남김
+    const OV = new Vault({ [S]: OLD }); OV.f.get(S).mtime = clock + 999999;
+    const Old = device(P, OV, [], opt);
+    r = await Old.sync();
+    check(r.stale.length === 1 && OV.text(S) === pr() && /새 메모/.test(pr()), "기준점 없는 기기: 파일 시각이 최근이어도 옛 내용이면 올리지 않음");
+  }
   console.log(fails ? `실패 ${fails}개` : "모두 통과");
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
